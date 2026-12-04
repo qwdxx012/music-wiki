@@ -1,0 +1,144 @@
+digraph ER {
+  graph [rankdir=TB, nodesep=0.5, ranksep=0.7, fontname="Helvetica", bgcolor="white"];
+  node  [shape=plaintext, fontname="Helvetica", fontsize=10];
+  edge  [fontname="Helvetica", fontsize=9, color="black"];
+
+  // ---------- таблицы ----------
+  artists [label=<
+    <TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+      <TR><TD COLSPAN="2" BGCOLOR="#e8e8e8"><B>artists (Исполнители)</B></TD></TR>
+      <TR><TD ALIGN="LEFT">PK mbid</TD><TD ALIGN="LEFT">TEXT PK</TD></TR>
+      <TR><TD ALIGN="LEFT">name</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">type</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">country</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">begin_date</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">end_date</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">disambiguation</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">updated_at</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+    </TABLE>>];
+
+  albums [label=<
+    <TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+      <TR><TD COLSPAN="2" BGCOLOR="#e8e8e8"><B>albums (Альбомы)</B></TD></TR>
+      <TR><TD ALIGN="LEFT">PK mbid</TD><TD ALIGN="LEFT">TEXT PK</TD></TR>
+      <TR><TD ALIGN="LEFT">title</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">primary_type</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">release_date</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">FK artist_mbid</TD><TD ALIGN="LEFT">TEXT FK</TD></TR>
+      <TR><TD ALIGN="LEFT">updated_at</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+    </TABLE>>];
+
+  tracks [label=<
+    <TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+      <TR><TD COLSPAN="2" BGCOLOR="#e8e8e8"><B>tracks (Треки)</B></TD></TR>
+      <TR><TD ALIGN="LEFT">PK mbid</TD><TD ALIGN="LEFT">TEXT PK</TD></TR>
+      <TR><TD ALIGN="LEFT">title</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">length_ms</TD><TD ALIGN="LEFT">INTEGER</TD></TR>
+      <TR><TD ALIGN="LEFT">first_release_date</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">FK album_mbid</TD><TD ALIGN="LEFT">TEXT FK</TD></TR>
+      <TR><TD ALIGN="LEFT">updated_at</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+    </TABLE>>];
+
+  genres [label=<
+    <TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+      <TR><TD COLSPAN="2" BGCOLOR="#e8e8e8"><B>genres (Жанры)</B></TD></TR>
+      <TR><TD ALIGN="LEFT">PK id</TD><TD ALIGN="LEFT">INTEGER PK</TD></TR>
+      <TR><TD ALIGN="LEFT">name</TD><TD ALIGN="LEFT">TEXT UNIQUE</TD></TR>
+    </TABLE>>];
+
+  artist_genres [label=<
+    <TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+      <TR><TD COLSPAN="2" BGCOLOR="#e8e8e8"><B>artist_genres (M:N)</B></TD></TR>
+      <TR><TD ALIGN="LEFT">PK artist_mbid</TD><TD ALIGN="LEFT">TEXT PK/FK</TD></TR>
+      <TR><TD ALIGN="LEFT">PK genre_id</TD><TD ALIGN="LEFT">INTEGER PK/FK</TD></TR>
+    </TABLE>>];
+
+  track_genres [label=<
+    <TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+      <TR><TD COLSPAN="2" BGCOLOR="#e8e8e8"><B>track_genres (M:N)</B></TD></TR>
+      <TR><TD ALIGN="LEFT">PK track_mbid</TD><TD ALIGN="LEFT">TEXT PK/FK</TD></TR>
+      <TR><TD ALIGN="LEFT">PK genre_id</TD><TD ALIGN="LEFT">INTEGER PK/FK</TD></TR>
+    </TABLE>>];
+
+  facts [label=<
+    <TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+      <TR><TD COLSPAN="2" BGCOLOR="#e8e8e8"><B>facts (Факты «Этот день»)</B></TD></TR>
+      <TR><TD ALIGN="LEFT">PK id</TD><TD ALIGN="LEFT">INTEGER PK</TD></TR>
+      <TR><TD ALIGN="LEFT">month_day</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">year</TD><TD ALIGN="LEFT">INTEGER</TD></TR>
+      <TR><TD ALIGN="LEFT">text</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">source</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">FK artist_mbid</TD><TD ALIGN="LEFT">TEXT FK NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">FK album_mbid</TD><TD ALIGN="LEFT">TEXT FK NULL</TD></TR>
+    </TABLE>>];
+
+  release_dates [label=<
+    <TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+      <TR><TD COLSPAN="2" BGCOLOR="#e8e8e8"><B>release_dates (Индекс релизов)</B></TD></TR>
+      <TR><TD ALIGN="LEFT">PK rg_id</TD><TD ALIGN="LEFT">TEXT PK</TD></TR>
+      <TR><TD ALIGN="LEFT">title</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">artist_id</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">artist_name</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">rg_type</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">date</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">month_day</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+    </TABLE>>];
+
+  recognitions [label=<
+    <TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+      <TR><TD COLSPAN="2" BGCOLOR="#e8e8e8"><B>recognitions (Журнал распознаваний)</B></TD></TR>
+      <TR><TD ALIGN="LEFT">PK id</TD><TD ALIGN="LEFT">INTEGER PK</TD></TR>
+      <TR><TD ALIGN="LEFT">recognized_at</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">artist_name</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">track_title</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">score</TD><TD ALIGN="LEFT">REAL</TD></TR>
+      <TR><TD ALIGN="LEFT">FK track_mbid</TD><TD ALIGN="LEFT">TEXT FK NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">source</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+    </TABLE>>];
+
+  search_queries [label=<
+    <TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+      <TR><TD COLSPAN="2" BGCOLOR="#e8e8e8"><B>search_queries (Журнал поиска)</B></TD></TR>
+      <TR><TD ALIGN="LEFT">PK id</TD><TD ALIGN="LEFT">INTEGER PK</TD></TR>
+      <TR><TD ALIGN="LEFT">query_text</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">kind</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">genre</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT">results_count</TD><TD ALIGN="LEFT">INTEGER</TD></TR>
+      <TR><TD ALIGN="LEFT">searched_at</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+    </TABLE>>];
+
+  cache [label=<
+    <TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+      <TR><TD COLSPAN="2" BGCOLOR="#e8e8e8"><B>cache (Кэш и данные пользователей)</B></TD></TR>
+      <TR><TD ALIGN="LEFT">PK key</TD><TD ALIGN="LEFT">TEXT PK</TD></TR>
+      <TR><TD ALIGN="LEFT">value</TD><TD ALIGN="LEFT">JSONB</TD></TR>
+      <TR><TD ALIGN="LEFT">expires_at</TD><TD ALIGN="LEFT">DOUBLE</TD></TR>
+    </TABLE>>];
+
+  // ---------- связи ----------
+  // Направление ребра parent -> child, "вороньи лапки" (crow) на стороне
+  // "много": так dot кладёт родителя выше дочерней таблицы.
+  // albums.artist_mbid -> artists.mbid (1:M)
+  artists -> albums [label="1:M", arrowhead=crow, arrowtail=none, dir=both];
+  // tracks.album_mbid -> albums.mbid (1:M, опционально)
+  albums -> tracks [label="1:M (опц.)", style=dashed, arrowhead=crow, arrowtail=none, dir=both];
+  // facts -> artists / albums (1:M, опционально)
+  artists -> facts [label="1:M (опц.)", style=dashed, arrowhead=crow, arrowtail=none, dir=both];
+  albums -> facts  [label="1:M (опц.)", style=dashed, arrowhead=crow, arrowtail=none, dir=both];
+  // recognitions.track_mbid -> tracks.mbid (1:M, опционально)
+  tracks -> recognitions [label="1:M (опц.)", style=dashed, arrowhead=crow, arrowtail=none, dir=both];
+
+  // M:N: artist_genres
+  artists -> artist_genres [arrowhead=crow, arrowtail=none, dir=both];
+  genres  -> artist_genres [arrowhead=crow, arrowtail=none, dir=both];
+  // M:N: track_genres
+  tracks -> track_genres [arrowhead=crow, arrowtail=none, dir=both];
+  genres -> track_genres [arrowhead=crow, arrowtail=none, dir=both];
+
+  // Порядок ярусов сверху вниз: родители выше детей
+  { rank=same; artists; search_queries; }
+  { rank=same; albums; artist_genres; release_dates; }
+  { rank=same; tracks; facts; }
+  { rank=same; genres; }
+  { rank=same; recognitions; track_genres; cache; }
+}
