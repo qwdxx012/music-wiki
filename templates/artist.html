@@ -1,15 +1,16 @@
 {% extends "layout.html" %}
-{% from "_macros.html" import title_bar, progress, silk %}
+{% from "_macros.html" import title_bar, silk, like_button, review_block %}
 {% block title %}{{ artist.name }} - исполнитель{% endblock %}
 {% block description %}Исполнитель {{ artist.name }}: биография, дискография и похожие артисты в Music Wiki.{% endblock %}
 {% block content %}
+{% set image = (photo.image if photo else None) or (info.image if info else None) %}
 <section class="window">
   {{ title_bar("Исполнитель: " ~ artist.name, url_for('main.index')) }}
   <div class="window-body">
     <div class="artist-head">
       <div class="cover-box">
-        {% if info and info.image %}
-        <img class="avatar" src="{{ info.image }}" width="128" height="128" decoding="async" alt="{{ artist.name }}">
+        {% if image %}
+        <img class="avatar" src="{{ image }}" width="128" height="128" decoding="async" alt="{{ artist.name }}">
         {% else %}
         <span class="avatar placeholder" role="img" aria-label="Нет фото">{{ silk('user', 64) }}</span>
         {% endif %}
@@ -24,32 +25,33 @@
           <tr><th>Откуда:</th><td>{{ artist.begin_area }}{% if artist.begin_area and artist.country %}, {% endif %}{{ artist.country }}</td></tr>
           {% endif %}
           {% if artist.years %}<tr><th>Годы:</th><td>{{ artist.years }}</td></tr>{% endif %}
-          {% set genres = artist.genres or (info.tags if info else []) %}
-          {% if genres %}<tr><th>Жанры:</th><td>{{ genres|join(', ') }}</td></tr>{% endif %}
-          {% if info and info.listeners %}
-          <tr><th>Слушателей:</th><td>{{ info.listeners|num }} <span class="muted">(Last.fm)</span></td></tr>
+          {% if artist.genres %}<tr><th>Жанры:</th><td>{{ artist.genres|join(', ') }}</td></tr>{% endif %}
+          {% if photo and photo.fans %}
+          <tr><th>Поклонников:</th><td>{{ photo.fans|num }} <span class="muted">(Deezer)</span></td></tr>
           {% endif %}
         </table>
+        <div class="props-actions">
+          {{ like_button('artist', artist.id, artist.name, artist.type or '', liked, next_url, current_user) }}
+        </div>
       </div>
     </div>
 
     <fieldset>
       <legend>Биография</legend>
-      {% if info and info.summary %}
-        {% for p in info.summary %}<p>{{ p }}</p>{% endfor %}
-        {% if info.content %}
-        <details>
-          <summary>Читать полностью</summary>
-          {% for p in info.content %}<p>{{ p }}</p>{% endfor %}
-        </details>
-        {% endif %}
-        {% if info.url %}<p class="muted">Источник: <a href="{{ info.url }}" target="_blank" rel="noopener">Last.fm</a></p>{% endif %}
+      {% if info and info.blocks %}
+        <div class="bio-text">
+        {% for block in info.blocks %}
+          {% if block.type == 'h' %}
+          <div class="bio-heading" role="heading" aria-level="3">{{ block.text }}</div>
+          {% else %}
+          <p>{{ block.text }}</p>
+          {% endif %}
+        {% endfor %}
+        </div>
+      {% elif failed.info %}
+        <p class="notice">Биография временно недоступна. Обновите страницу чуть позже.</p>
       {% else %}
-        {% if failed.info %}
-        <p class="notice">Информация временно недоступна: Last.fm не ответил. Обновите страницу чуть позже.</p>
-        {% else %}
-        <p class="muted">Биография недоступна{% if not lastfm_enabled %}: не задан LASTFM_API_KEY{% endif %}.</p>
-        {% endif %}
+        <p class="muted">Биографии этого исполнителя пока нет.</p>
       {% endif %}
     </fieldset>
 
@@ -119,23 +121,65 @@
     {{ title_bar("Рекомендуем послушать ещё", level=2) }}
     <div class="window-body">
       {% if similar %}
-      <div class="similar-grid">
+      <ul class="credit-list similar-list">
         {% for s in similar %}
-        <a class="similar-card" href="{{ url_for('main.artist_lookup', name=s.name, mbid=s.mbid or '') }}">
-          <span class="similar-name">{{ s.name }}</span>
-          {{ progress(s.match) }}
-          <span class="muted">совпадение {{ s.match }}%</span>
-        </a>
+        <li><a class="icon-artist" href="{{ url_for('main.artist_lookup', name=s.name, mbid=s.mbid or '') }}">{{ s.name }}</a></li>
         {% endfor %}
-      </div>
+      </ul>
+      {% elif failed.similar %}
+      <p class="notice">Информация временно недоступна: Deezer не ответил.</p>
       {% else %}
-      {% if failed.similar %}
-      <p class="notice">Информация временно недоступна: Last.fm не ответил.</p>
-      {% else %}
-      <p class="muted">Похожих исполнителей нет{% if not lastfm_enabled %}: не задан LASTFM_API_KEY{% endif %}.</p>
-      {% endif %}
+      <p class="muted">Похожих исполнителей нет.</p>
       {% endif %}
     </div>
   </section>
 </div>
+
+{% if covers %}
+<section class="window">
+  {{ title_bar("Обложки альбомов", level=2) }}
+  <div class="window-body">
+    <div class="album-grid">
+      {% for a in covers %}
+      <figure class="album-card">
+        {% if a.url %}<a href="{{ a.url }}" target="_blank" rel="noopener">{% endif %}
+        <img src="{{ a.cover }}" width="140" height="140" loading="lazy" alt="{{ a.title }}">
+        {% if a.url %}</a>{% endif %}
+        <figcaption>
+          <span class="album-title">{{ a.title }}</span>
+          {% if a.year %}<span class="muted">{{ a.year }}</span>{% endif %}
+        </figcaption>
+      </figure>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if top_tracks %}
+<section class="window">
+  {{ title_bar("Популярные треки", level=2) }}
+  <div class="window-body">
+    <div class="sunken-panel table-wrap">
+      <table class="interactive explorer">
+        <thead><tr><th>#</th><th>Трек</th><th>Время</th></tr></thead>
+        <tbody>
+          {% for t in top_tracks %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td>
+              {% if t.cover %}<img class="mini-cover" src="{{ t.cover }}" width="24" height="24" alt="" loading="lazy">{% endif %}
+              {% if t.url %}<a href="{{ t.url }}" target="_blank" rel="noopener">{{ t.title }}</a>{% else %}{{ t.title }}{% endif %}
+            </td>
+            <td>{{ (t.duration // 60) ~ ':' ~ '%02d'|format(t.duration % 60) if t.duration else '' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{{ review_block('artist', artist.id, artist.name, comments, rating, next_url, current_user) }}
 {% endblock %}

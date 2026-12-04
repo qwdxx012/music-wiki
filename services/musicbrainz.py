@@ -9,7 +9,6 @@ from urllib.parse import urlencode
 import requests
 from flask import current_app
 
-MB_ROOT = "https://musicbrainz.org/ws/2"
 # Правила MusicBrainz: не чаще 1 запроса в секунду с одного IP.
 # Берём 1.1 с, чтобы небольшая погрешность часов не приводила к бану
 MIN_INTERVAL = 1.1
@@ -17,6 +16,12 @@ MIN_INTERVAL = 1.1
 log = logging.getLogger(__name__)
 _rate_lock = threading.Lock()
 _last_call = 0.0
+
+# Адреса, которые недавно не отвечали по сети (например, заблокированы
+# провайдером по TLS-имени). Их пропускаем на время, чтобы не ждать таймаут
+# на каждом запросе: {base_url: время, до которого его не трогаем}
+_dead_bases = {}
+DEAD_BASE_COOLDOWN = 10 * 60
 
 
 class MusicBrainzError(Exception):
@@ -137,12 +142,31 @@ def _cache():
     return current_app.extensions["disk_cache"]
 
 
+def _base_urls(cfg):
+    """Основной адрес API и запасные, без повторов, в порядке приоритета.
+
+    Недавно "мёртвые" адреса (сетевая ошибка) уходят в конец, но остаются
+    в списке как последний шанс: сеть могла восстановиться.
+    """
+    urls = [cfg["MB_BASE_URL"], *cfg["MB_FALLBACK_URLS"]]
+    urls = list(dict.fromkeys(urls))
+    now = time.monotonic()
+    alive = [u for u in urls if _dead_bases.get(u, 0) <= now]
+    dead = [u for u in urls if _dead_bases.get(u, 0) > now]
+    return alive + dead
+
+
 def _get(path, **params):
     """GET к MusicBrainz с кэшем, ограничением скорости и понятными ошибками.
 
     Порядок: 1) смотрим кэш; 2) если пусто, ждём, пока с прошлого запроса
     пройдёт 1.1 с; 3) делаем запрос с таймаутом; 4) успешный ответ кладём в кэш.
     Любая проблема превращается в MusicBrainzError с человеческим текстом.
+
+    Сеть, фильтрующая musicbrainz.org по TLS-имени, не пускает основной адрес,
+    но пускает тот же сервер под другим именем (MB_FALLBACK_URLS). Поэтому
+    при сетевой ошибке пробуем запасные адреса, а при 429/503 ("сервер занят")
+    повторяем запрос с паузой.
     """
     params["fmt"] = "json"
     key = "mb:" + path + "?" + urlencode(sorted(params.items()))
@@ -153,53 +177,80 @@ def _get(path, **params):
     global _last_call
     cfg = current_app.config
     timeout = cfg["HTTP_TIMEOUT"]
+    attempts = max(1, cfg["MB_MAX_ATTEMPTS"])
+
     resp = None
+    net_error = None
     # Замок общий для всех потоков: даже если страница артиста параллельно
     # просит дискографию и карточку, в MusicBrainz они уйдут строго по очереди
     with _rate_lock:
-        for attempt in (1, 2):
+        for attempt in range(1, attempts + 1):
+            # Каждую попытку берём первый "живой" адрес; если он снова не
+            # ответит, он уйдёт в конец списка и следующая попытка возьмёт другой
+            base = _base_urls(cfg)[0]
             wait = MIN_INTERVAL - (time.monotonic() - _last_call)
             if wait > 0:
                 time.sleep(wait)
+            resp = None
             try:
                 resp = requests.get(
-                    MB_ROOT + path,
+                    base + path,
                     params=params,
                     headers={
                         "User-Agent": cfg["MB_USER_AGENT"],
                         "Accept": "application/json",
                     },
-                    # таймаут 5 с, чтобы страница не висела, если MusicBrainz не отвечает
                     timeout=timeout,
                 )
-            except requests.Timeout as exc:
-                raise MusicBrainzError(
-                    f"MusicBrainz: таймаут {timeout} с ({path})"
-                ) from exc
             except requests.RequestException as exc:
-                raise MusicBrainzError(
-                    f"MusicBrainz: сетевая ошибка ({path}): {exc}"
-                ) from exc
+                net_error = exc
+                _dead_bases[base] = time.monotonic() + DEAD_BASE_COOLDOWN
+                log.warning(
+                    "MusicBrainz: сетевая ошибка на %s (%s), попытка %d/%d",
+                    base,
+                    type(exc).__name__,
+                    attempt,
+                    attempts,
+                )
             finally:
                 # время запоминаем даже при ошибке: неудачный запрос тоже считается
                 _last_call = time.monotonic()
-            # 503/429 = нас притормозили: одна повторная попытка через 2 секунды
-            if resp.status_code in (429, 503) and attempt == 1:
-                log.warning(
-                    "MusicBrainz: HTTP %s на %s, повтор через 2 с",
-                    resp.status_code,
-                    path,
-                )
-                time.sleep(2)
-                continue
-            break
+
+            if resp is not None:
+                net_error = None
+                _dead_bases.pop(base, None)
+                # 503/429 = нас притормозили или сервер занят: пауза и повтор
+                if resp.status_code in (429, 503):
+                    if attempt < attempts:
+                        retry_after = _retry_after(resp)
+                        log.warning(
+                            "MusicBrainz: HTTP %s на %s, повтор через %.1f с (%d/%d)",
+                            resp.status_code,
+                            path,
+                            retry_after,
+                            attempt,
+                            attempts,
+                        )
+                        time.sleep(retry_after)
+                        continue
+                    break
+                # 404/400/200 и прочее - окончательный ответ, повторов не нужно
+                break
+
+            # Сетевая ошибка: короткая пауза, затем следующий адрес из списка
+            if attempt < attempts:
+                time.sleep(0.5)
+
+    if resp is None:
+        reason = f"{type(net_error).__name__}: {net_error}" if net_error else "нет ответа"
+        raise MusicBrainzError(f"MusicBrainz: недоступен ({path}): {reason}")
 
     if resp.status_code == 404:
         raise MBNotFound(f"MusicBrainz: HTTP 404, не найдено ({path})")
     if resp.status_code == 400:
         raise MBBadQuery(f"MusicBrainz: HTTP 400, неверный запрос: {resp.text[:200]}")
     if resp.status_code in (429, 503):
-        raise MusicBrainzError(f"MusicBrainz: rate limit, HTTP {resp.status_code} ({path})")
+        raise MusicBrainzError(f"MusicBrainz: сервер занят, HTTP {resp.status_code} ({path})")
     if not resp.ok:
         raise MusicBrainzError(f"MusicBrainz: HTTP {resp.status_code} ({path})")
     try:
@@ -210,6 +261,15 @@ def _get(path, **params):
     # В кэш попадают только успешные ответы: ошибку в следующий раз переспросим
     _cache().set(key, data, cfg["MB_CACHE_TTL"])
     return data
+
+
+def _retry_after(resp, default=2.0, cap=5.0):
+    """Пауза перед повтором: Retry-After сервера, но не дольше cap секунд."""
+    value = resp.headers.get("Retry-After")
+    try:
+        return min(float(value), cap)
+    except (TypeError, ValueError):
+        return default
 
 
 # ---------- мелкие хелперы ----------

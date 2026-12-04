@@ -56,13 +56,104 @@
 </div>
 {%- endmacro %}
 
-{# Обложка: Last.fm, иначе Cover Art Archive через <object>.
+{# Кнопка "В коллекцию": POST-форма, работает без JS. Для гостя - ссылка на вход.
+   current_user передаём явно: макрос импортируется без контекста. #}
+{% macro like_button(kind, mbid, title, subtitle, liked, next_url, current_user) -%}
+{% if current_user %}
+<form method="post" action="{{ url_for('social.like') }}" class="like-form">
+  <input type="hidden" name="kind" value="{{ kind }}">
+  <input type="hidden" name="mbid" value="{{ mbid }}">
+  <input type="hidden" name="title" value="{{ title }}">
+  <input type="hidden" name="subtitle" value="{{ subtitle }}">
+  <input type="hidden" name="next" value="{{ next_url }}">
+  <button type="submit" class="btn icon-btn like-btn{% if liked %} liked{% endif %}">
+    {{ silk('heart') }}{{ 'В коллекции' if liked else 'В коллекцию' }}
+  </button>
+</form>
+{% else %}
+<a class="btn icon-btn" href="{{ url_for('auth.login', next=next_url) }}">{{ silk('heart') }}В коллекцию</a>
+{% endif %}
+{%- endmacro %}
+
+{# Оценка звёздами (1-5): радиокнопки, на сервере приходят как rating #}
+{% macro star_rating(name, current=None) -%}
+<div class="star-rating" role="radiogroup" aria-label="Оценка">
+  {% for i in range(5, 0, -1) %}
+  <input type="radio" id="{{ name }}-{{ i }}" name="{{ name }}" value="{{ i }}" {% if current == i %}checked{% endif %}>
+  <label for="{{ name }}-{{ i }}" title="{{ i }} из 5">★</label>
+  {% endfor %}
+</div>
+{%- endmacro %}
+
+{# Блок отзывов: средняя оценка, форма (для вошедших) и список.
+   current_user передаём явно (макрос без контекста). #}
+{% macro review_block(kind, mbid, title, comments, rating, next_url, current_user) -%}
+<section class="window">
+  {{ title_bar("Отзывы и оценка", level=2) }}
+  <div class="window-body">
+    <div class="rating-summary">
+      {% if rating.count %}
+      <span class="rating-avg">{{ rating.avg }}</span>
+      <span class="muted">из 5 · {{ rating.count }} {{ 'оценка' if rating.count == 1 else 'оценок' }}</span>
+      {% else %}
+      <span class="muted">Пока нет оценок. Будьте первым!</span>
+      {% endif %}
+    </div>
+
+    {% if current_user %}
+    <form method="post" action="{{ url_for('social.comment') }}" class="review-form">
+      <input type="hidden" name="kind" value="{{ kind }}">
+      <input type="hidden" name="mbid" value="{{ mbid }}">
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <div class="field-row">
+        <label>Ваша оценка:</label>
+        {{ star_rating('rating') }}
+      </div>
+      <div class="field-row-stacked">
+        <label for="review-text">Отзыв</label>
+        <textarea id="review-text" name="text" rows="3" maxlength="1000" placeholder="Поделитесь впечатлением о «{{ title }}»"></textarea>
+      </div>
+      <div class="dialog-buttons">
+        <button type="submit" class="default">Отправить</button>
+      </div>
+    </form>
+    {% else %}
+    <p class="notice"><a href="{{ url_for('auth.login', next=next_url) }}">Войдите</a> или <a href="{{ url_for('auth.register', next=next_url) }}">зарегистрируйтесь</a>, чтобы оставить отзыв и оценку.</p>
+    {% endif %}
+
+    {% if comments %}
+    <ul class="comment-list">
+      {% for c in comments %}
+      <li class="comment">
+        <div class="comment-head">
+          <b>{{ c.name }}</b>
+          {% if c.rating %}<span class="comment-stars" title="{{ c.rating }} из 5">{{ '★' * c.rating }}</span>{% endif %}
+          <span class="muted comment-date">{{ c.at[:10] }}</span>
+          {% if current_user and c.uid == current_user.id %}
+          <form method="post" action="{{ url_for('social.comment_delete') }}" class="comment-del">
+            <input type="hidden" name="kind" value="{{ kind }}">
+            <input type="hidden" name="mbid" value="{{ mbid }}">
+            <input type="hidden" name="next" value="{{ next_url }}">
+            <button type="submit" class="linkish" title="Удалить отзыв">удалить</button>
+          </form>
+          {% endif %}
+        </div>
+        {% if c.text %}<p>{{ c.text }}</p>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+</section>
+{%- endmacro %}
+
+{# Обложка: Deezer (если нашлась), иначе Cover Art Archive через <object>.
    Если у Cover Art Archive обложки нет (404), браузер сам покажет то, что
    лежит внутри <object>: заглушку с иконкой диска. JS для этого не нужен #}
-{% macro cover(lastfm_url, caa_url, alt) -%}
+{% macro cover(art_url, caa_url, alt) -%}
 <div class="cover-box">
-  {%- if lastfm_url %}
-  <img class="cover" src="{{ lastfm_url }}" width="200" height="200" decoding="async" alt="{{ alt }}">
+  {%- if art_url %}
+  <img class="cover" src="{{ art_url }}" width="200" height="200" decoding="async" alt="{{ alt }}">
   {%- elif caa_url %}
   <object class="cover" data="{{ caa_url }}" type="image/jpeg" width="200" height="200" aria-label="{{ alt }}">
     <span class="cover placeholder" role="img" aria-label="Нет обложки">{{ silk('cd', 64) }}</span>

@@ -77,7 +77,18 @@ class WikiStore:
         # сохранённого трека ссылка на альбом останется прежней
         album_mbid = album_mbid or (track.get("release") or {}).get("id")
         if album_mbid:
-            row["album_mbid"] = album_mbid
+            # Альбом мог ещё не попасть в базу (карточку трека открыли раньше
+            # артиста). Тогда ссылку не ставим: иначе нарушится внешний ключ
+            exists = (
+                self.client.table("albums")
+                .select("mbid")
+                .eq("mbid", album_mbid)
+                .limit(1)
+                .execute()
+                .data
+            )
+            if exists:
+                row["album_mbid"] = album_mbid
         self.client.table("tracks").upsert(row, on_conflict="mbid").execute()
         self._upsert_genres(
             "track_genres", "track_mbid", track["id"], track.get("genres") or []
@@ -179,6 +190,32 @@ class WikiStore:
         # PostgREST не умеет ORDER BY RANDOM(), поэтому перемешиваем на сервере
         random.shuffle(rows)
         return rows[:limit]
+
+    def releases_for_days(self, month_days, limit_per_day=20):
+        """Релизы сразу для набора дней (ММ-ДД) одним запросом.
+
+        Главная ищет ближайший непустой день в пределах двух месяцев. Раньше
+        это был отдельный запрос на каждый день (до 61 подряд), теперь - один.
+        Возвращает {month_day: [строки]}.
+        """
+        if not self.client or not month_days:
+            return {}
+        rows = (
+            self.client.table("release_dates")
+            .select("rg_id, title, artist_id, artist_name, rg_type, date, month_day")
+            .in_("month_day", list(month_days))
+            .limit(2000)
+            .execute()
+            .data
+            or []
+        )
+        grouped = {}
+        for row in rows:
+            grouped.setdefault(row["month_day"], []).append(row)
+        for items in grouped.values():
+            random.shuffle(items)
+            del items[limit_per_day:]
+        return grouped
 
     # ---------- чтение / аналитика ----------
 

@@ -1,0 +1,64 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import title_bar, silk %}
+{% set is_register = mode == 'register' %}
+{% block title %}{{ 'Регистрация' if is_register else 'Вход' }}{% endblock %}
+{% block description %}{{ 'Создайте аккаунт Music Wiki' if is_register else 'Войдите в Music Wiki' }}.{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block content %}
+<section class="window auth-window">
+  {{ title_bar(('Регистрация' if is_register else 'Вход') ~ ' — Music Wiki', url_for('main.index')) }}
+  <div class="window-body">
+    <div class="tip-body">
+      {{ silk('user', 32) }}
+      <div>
+        <h1 class="props-title">{{ 'Создать аккаунт' if is_register else 'Вход в аккаунт' }}</h1>
+        <p class="muted">{{ 'Заполните поля, чтобы получить личный профиль.' if is_register else 'Введите email и пароль, чтобы войти в профиль.' }}</p>
+      </div>
+    </div>
+
+    {% if error %}<p class="notice">{{ error }}</p>{% endif %}
+
+    <form method="post" class="auth-form">
+      <input type="hidden" name="next" value="{{ next }}">
+
+      {% if is_register %}
+      <div class="field-row-stacked">
+        <label for="display_name">Отображаемое имя</label>
+        <input id="display_name" name="display_name" type="text" value="{{ form.display_name }}" maxlength="40" placeholder="например: Меломан">
+      </div>
+      {% endif %}
+
+      <div class="field-row-stacked">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" value="{{ form.email }}" required autocomplete="username" placeholder="you@example.com">
+      </div>
+
+      <div class="field-row-stacked">
+        <label for="password">Пароль{% if is_register %} (не короче 6 символов){% endif %}</label>
+        <input id="password" name="password" type="password" required autocomplete="{{ 'new-password' if is_register else 'current-password' }}">
+      </div>
+
+      {% if is_register %}
+      <div class="field-row-stacked">
+        <label for="password2">Пароль ещё раз</label>
+        <input id="password2" name="password2" type="password" required autocomplete="new-password">
+      </div>
+      {% endif %}
+
+      <div class="dialog-buttons">
+        <a class="btn" href="{{ url_for('main.index') }}">Отмена</a>
+        <button type="submit" class="default">{{ 'Зарегистрироваться' if is_register else 'Войти' }}</button>
+      </div>
+    </form>
+
+    <hr class="etched">
+    <p class="muted">
+      {% if is_register %}
+      Уже есть аккаунт? <a href="{{ url_for('auth.login', next=next) }}">Войти</a>.
+      {% else %}
+      Ещё нет аккаунта? <a href="{{ url_for('auth.register', next=next) }}">Зарегистрироваться</a>.
+      {% endif %}
+    </p>
+  </div>
+</section>
+{% endblock %}

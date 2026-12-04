@@ -371,9 +371,129 @@ details.more { margin-top: 10px; }
   transition: opacity .1s linear .4s, visibility 0s linear .4s;
 }
 
+/* ----- аккаунт: вход, регистрация, профиль ----- */
+/* пункт меню справа: прижимает вход/профиль к правому краю строки меню */
+.menubar-spacer { flex: 1 1 auto; }
+.menubar a .silk { margin-right: 4px; }
+
+.auth-window { max-width: 480px; margin: 0 auto; }
+.auth-form .field-row-stacked { margin-bottom: 10px; }
+.auth-form .field-row-stacked label { display: block; margin-bottom: 3px; }
+.auth-form input[type="text"], .auth-form input[type="email"],
+.auth-form input[type="password"], .auth-form select, .auth-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+.auth-form textarea { resize: vertical; font-family: inherit; }
+
+/* "Учётная запись" как панель управления пользователями в старых системах */
+.account-head { display: flex; gap: 16px; align-items: center; margin-bottom: 12px; }
+.account-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  background: #fff;
+  border: 1px solid var(--xp-border);
+  border-radius: 4px;
+}
+.danger-zone { margin-top: 16px; }
+.danger-zone legend { color: #a00; }
+
+.similar-list li { margin-bottom: 4px; }
+
+/* ----- полная биография на странице артиста ----- */
+/* Текст занимает всю ширину окна в две колонки (как в вики/газете):
+   строки остаются читаемыми, а правая часть не пустует. На узких экранах
+   браузер сам сворачивает в одну колонку. */
+.bio-text {
+  font-size: 13px;
+  line-height: 1.65;
+  color: #222;
+  columns: 2 340px;
+  column-gap: 28px;
+}
+.bio-text p {
+  margin: 0 0 10px;
+  text-align: justify;
+  hyphens: auto;
+  break-inside: avoid-column;
+}
+.bio-heading {
+  margin: 20px 0 8px;
+  font-size: 14px;
+  font-weight: bold;
+  color: #003c74;
+  border-bottom: 1px solid #aca899;
+  padding-bottom: 3px;
+  break-inside: avoid-column;
+  break-after: avoid;
+}
+.bio-text > .bio-heading:first-child { margin-top: 0; }
+
+/* ----- коллекции, отзывы, оценки, достижения ----- */
+.props-actions { margin-top: 10px; }
+.like-btn.liked { color: #a40000 !important; }
+
+.album-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+.album-card { margin: 0; text-align: center; }
+.album-card img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border: 1px solid var(--xp-border);
+  background: #fff;
+}
+.album-card figcaption { margin-top: 4px; font-size: 11px; }
+.album-title { display: block; }
+.mini-cover { vertical-align: middle; margin-right: 6px; border: 1px solid #ccc; }
+
+.rating-summary { margin-bottom: 10px; }
+.rating-avg { font-size: 24px; font-weight: bold; color: #b8860b; vertical-align: middle; }
+.review-form { border-top: 1px solid #aca899; padding-top: 10px; margin-bottom: 10px; }
+.review-form textarea { width: 100%; box-sizing: border-box; font-family: inherit; }
+
+/* Звёзды: перевёрнутый порядок, чтобы "~" подсвечивала выбранное и левее */
+.star-rating { display: inline-flex; flex-direction: row-reverse; gap: 2px; }
+.star-rating input { position: absolute; opacity: 0; width: 0; height: 0; }
+.star-rating label { font-size: 20px; color: #bbb; cursor: pointer; line-height: 1; }
+.star-rating label:hover,
+.star-rating label:hover ~ label,
+.star-rating input:checked ~ label { color: #f0a000; }
+
+.comment-list { list-style: none; margin: 0; padding: 0; }
+.comment { border-top: 1px solid #ddd; padding: 8px 0; }
+.comment-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.comment-stars { color: #f0a000; }
+.comment-date { font-size: 11px; }
+.comment p { margin: 4px 0 0; }
+.comment-del { margin-left: auto; }
+.linkish {
+  background: none; border: 0; padding: 0; color: #0000ee;
+  cursor: pointer; font: inherit; text-decoration: underline;
+}
+
+.level-line { margin: 4px 0 0; }
+.level-line .silk { margin-right: 4px; }
+.badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.badge {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: 8px; background: #fff; border: 1px solid var(--xp-border);
+}
+.badge-title { font-weight: bold; margin-top: 4px; }
+.badge-desc { font-size: 11px; }
+.collection-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
 /* ----- узкие экраны ----- */
 @media (max-width: 720px) {
   .grid-2 { grid-template-columns: 1fr; }
+  .collection-cols { grid-template-columns: 1fr; }
   .props-general, .artist-head { flex-direction: column; }
   .addressbar { flex-wrap: wrap; }
   .addressbar label { display: none; }

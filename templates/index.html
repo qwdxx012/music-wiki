@@ -97,7 +97,6 @@
   </div>
   <div class="status-bar">
     <p class="status-bar-field">Объектов: {{ genres|length }}</p>
-    <p class="status-bar-field">Топы: Last.fm, фильтры: MusicBrainz</p>
   </div>
 </section>
 
@@ -134,12 +133,14 @@
     <div class="window-body tip-body">
       {{ silk('lightbulb', 32) }}
       <div>
-        <p><b>Знаете ли вы...</b> что в поиске работает синтаксис MusicBrainz? Например,
-          <a href="{{ url_for('main.search', q='artist:"Pink Floyd" AND recording:Time', type='track') }}">artist:"Pink Floyd" AND recording:Time</a>.</p>
-        <p>Попробуйте:
-          <a href="{{ url_for('main.search', q='Smells Like Teen Spirit') }}">Smells Like Teen Spirit</a>,
-          <a href="{{ url_for('main.search', q='Кино', type='artist') }}">Кино</a>,
-          <a href="{{ url_for('main.search', q='Daft Punk', type='artist') }}">Daft Punk</a>.</p>
+        <p><b>Как искать.</b> В строке «Адрес» введите название песни или
+          исполнителя и выберите, где искать: <b>треки</b> или <b>исполнители</b>.
+          Можно вводить и то и другое сразу, например «Queen Bohemian Rhapsody».</p>
+        <p><b>Жанры и эпохи.</b> Ниже, в окне «Мой компьютер», значки жанров и
+          десятилетий: один клик — и вы увидите популярные песни и артистов
+          этого жанра.</p>
+        <p><b>Личный профиль.</b> Зарегистрируйтесь, чтобы сохранить имя,
+          любимый жанр и пару слов о себе.</p>
       </div>
     </div>
   </section>

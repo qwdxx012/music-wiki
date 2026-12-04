@@ -42,19 +42,41 @@ class FakeWikiStore:
         return {}
 
 
+class FakeSocial:
+    """Пустые коллекции/отзывы для тестов."""
+
+    def likes(self, uid):
+        return {"artists": [], "tracks": []}
+
+    def is_liked(self, uid, kind, mbid):
+        return False
+
+    def comments(self, kind, mbid):
+        return []
+
+    def rating_summary(self, kind, mbid):
+        return {"avg": 0, "count": 0}
+
+    def stats(self, uid):
+        return {"likes": 0, "comments": 0}
+
+
 @pytest.fixture
 def app(tmp_path):
     class TestConfig(Config):
         TESTING = True
         SECRET_KEY = "test"
         # Внешние API и Supabase в тестах не вызываются
-        LASTFM_API_KEY = ""
         AUDD_API_TOKEN = ""
         SUPABASE_URL = ""
         SUPABASE_KEY = ""
+        # Регистрация/вход выключены: без Supabase Auth проверить нечем
+        AUTH_ENABLED = False
 
     application = create_app(TestConfig)
     application.extensions["wiki_store"] = FakeWikiStore()
+    # Соцданные в тестах - пустая заглушка без Supabase
+    application.extensions["social"] = FakeSocial()
     return application
 
 

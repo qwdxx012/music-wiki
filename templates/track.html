@@ -1,5 +1,5 @@
 {% extends "layout.html" %}
-{% from "_macros.html" import title_bar, artist_links, people, cover %}
+{% from "_macros.html" import title_bar, artist_links, people, cover, like_button, review_block %}
 {% block title %}{{ rec.title }} - запись{% endblock %}
 {% block description %}Запись {{ rec.title }}{% if rec.artists %} исполнителя {{ rec.artists[0].name }}{% endif %}: альбом, год, студия, авторы и состав.{% endblock %}
 {% block content %}
@@ -35,22 +35,24 @@
                 {% elif lfm and lfm.album %}{{ lfm.album }}{% else %}-{% endif %}
               </td></tr>
               <tr><th>Длительность:</th><td>{{ rec.length or '-' }}</td></tr>
-              {% if rec.genres or (lfm and lfm.tags) %}
-              <tr><th>Жанры:</th><td>{{ (rec.genres or lfm.tags)|join(', ') }}</td></tr>
+              {% if rec.genres %}
+              <tr><th>Жанры:</th><td>{{ rec.genres|join(', ') }}</td></tr>
               {% endif %}
               <tr><th>Релизов:</th><td>{{ rec.release_count }}</td></tr>
-              {% if lfm and lfm.listeners %}
-              <tr><th>Слушателей:</th><td>{{ lfm.listeners|num }} <span class="muted">(Last.fm)</span></td></tr>
-              {% endif %}
             </table>
+            <div class="props-actions">
+              {{ like_button('track', rec.id, rec.title, first_artist.name if first_artist else '', liked, next_url, current_user) }}
+            </div>
           </div>
         </div>
         <fieldset>
           <legend>Описание</legend>
-          {% if lfm and lfm.summary %}
-            {% for p in lfm.summary %}<p>{{ p }}</p>{% endfor %}
+          {% if lfm and lfm.album %}
+            <p>Трек входит в альбом «{{ lfm.album }}».
+              {% if lfm.url %}<span class="muted">Источник: <a href="{{ lfm.url }}" target="_blank" rel="noopener">Deezer</a>.</span>{% endif %}
+            </p>
           {% elif lfm_failed %}
-            <p class="notice">Описание временно недоступно: Last.fm не ответил.</p>
+            <p class="notice">Описание временно недоступно: Deezer не ответил.</p>
           {% else %}
             <p class="muted">Описание отсутствует.</p>
           {% endif %}
@@ -141,8 +143,35 @@
       {% endif %}
       <a class="btn" href="{{ url_for('main.search', q=rec.title) }}">Похожие названия</a>
       <a class="btn" href="https://musicbrainz.org/recording/{{ rec.id }}" target="_blank" rel="noopener">MusicBrainz</a>
-      {% if lfm and lfm.url %}<a class="btn" href="{{ lfm.url }}" target="_blank" rel="noopener">Last.fm</a>{% endif %}
+      {% if lfm and lfm.url %}<a class="btn" href="{{ lfm.url }}" target="_blank" rel="noopener">Deezer</a>{% endif %}
     </div>
   </div>
 </section>
+
+{% if similar_tracks %}
+<section class="window">
+  {{ title_bar("Ещё от этого исполнителя", level=2) }}
+  <div class="window-body">
+    <div class="sunken-panel table-wrap">
+      <table class="interactive explorer">
+        <thead><tr><th>Трек</th><th>Исполнитель</th><th>Время</th></tr></thead>
+        <tbody>
+          {% for t in similar_tracks %}
+          <tr>
+            <td>
+              {% if t.cover %}<img class="mini-cover" src="{{ t.cover }}" width="24" height="24" alt="" loading="lazy">{% endif %}
+              {% if t.url %}<a href="{{ t.url }}" target="_blank" rel="noopener">{{ t.title }}</a>{% else %}{{ t.title }}{% endif %}
+            </td>
+            <td>{{ t.artist }}</td>
+            <td>{{ (t.duration // 60) ~ ':' ~ '%02d'|format(t.duration % 60) if t.duration else '' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{{ review_block('track', rec.id, rec.title, comments, rating, next_url, current_user) }}
 {% endblock %}

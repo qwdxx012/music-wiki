@@ -132,3 +132,108 @@ def test_recognize_dialog_has_noindex(client):
     response = client.post("/recognize")
     assert response.status_code == 400
     assert '<meta name="robots" content="noindex, nofollow">' in response.get_data(as_text=True)
+
+
+def test_footer_status_bar_removed(client):
+    # По просьбе заказчика нижняя строка "Данные/Иконки" убрана
+    html = client.get("/").get_data(as_text=True)
+    assert "Данные: MusicBrainz" not in html
+    assert "Иконки:" not in html
+
+
+def test_about_has_no_external_api_block(client):
+    # Блок "Внешние API" из страницы "О проекте" убран
+    html = client.get("/about").get_data(as_text=True)
+    assert "Внешние API" not in html
+
+
+def test_auth_routes_present(app):
+    # Регистрация/вход/профиль зарегистрированы в приложении
+    rules = {r.rule for r in app.url_map.iter_rules()}
+    assert "/register" in rules
+    assert "/login" in rules
+    assert "/logout" in rules
+    assert "/profile" in rules
+
+
+def test_register_page_disabled_when_auth_off(client):
+    # В тестах AUTH_ENABLED=False: регистрация мягко отключается
+    response = client.get("/register", follow_redirects=True)
+    assert response.status_code == 200
+    assert "Регистрация временно отключена" in response.get_data(as_text=True)
+
+
+def test_profile_requires_login(client):
+    response = client.get("/profile")
+    assert response.status_code == 302
+    assert "/login" in response.headers["Location"]
+
+
+def test_index_status_bar_has_no_tops_line(client):
+    html = client.get("/").get_data(as_text=True)
+    assert "Топы: Last.fm" not in html
+    assert "фильтры: MusicBrainz" not in html
+
+
+def test_wiki_blocks_skip_service_sections():
+    from services.wiki import _blocks
+    raw = (
+        "Первый абзац про группу.\n\n"
+        "== История ==\n\n"
+        "Группа основана в 1985 году.\n\n"
+        "== Примечания ==\n\n"
+        "1. Источник"
+    )
+    blocks = _blocks(raw)
+    texts = " ".join(b["text"] for b in blocks)
+    assert blocks[0] == {"type": "p", "text": "Первый абзац про группу."}
+    # Маркеры "==" сняты, заголовок раздела - отдельный блок
+    assert {"type": "h", "text": "История"} in blocks
+    # Служебный раздел "Примечания" и его текст отброшены
+    assert "Источник" not in texts
+    assert all(b["text"] != "Примечания" for b in blocks)
+    # В тексте не осталось вики-маркеров
+    assert "==" not in texts
+
+
+def test_achievements_levels():
+    from services.achievements import achievements
+    a = achievements({"likes": 0, "comments": 0})
+    assert a["level"] == "Новичок"
+    assert a["badges"] == []
+    assert a["next"]["title"] == "Слушатель"
+    b = achievements({"likes": 10, "comments": 5})
+    assert b["level"] == "Знаток"
+    titles = {x["title"] for x in b["badges"]}
+    assert "Коллекционер" in titles and "Критик" in titles
+
+
+def test_social_routes_present(app):
+    rules = {r.rule for r in app.url_map.iter_rules()}
+    assert "/like" in rules
+    assert "/comment" in rules
+    assert "/comment/delete" in rules
+
+
+def test_like_requires_login(client):
+    response = client.post("/like", data={"kind": "artist", "mbid": "x"})
+    assert response.status_code == 302
+    assert "/login" in response.headers["Location"]
+
+
+def test_comment_requires_login(client):
+    response = client.post("/comment", data={"kind": "track", "mbid": "x", "text": "ok"})
+    assert response.status_code == 302
+    assert "/login" in response.headers["Location"]
+
+
+def test_wiki_split_long_paragraphs():
+    from services.wiki import _split_long, MAX_PARA
+    # Много предложений подряд -> несколько частей, каждая не длиннее MAX_PARA
+    text = " ".join(f"Это довольно длинное предложение номер {i} про музыку и группы." for i in range(30))
+    assert len(text) > MAX_PARA * 2
+    parts = _split_long(text)
+    assert len(parts) > 1
+    assert all(len(p) <= MAX_PARA for p in parts)
+    # Короткий абзац не трогаем
+    assert _split_long("Короткий абзац.") == ["Короткий абзац."]

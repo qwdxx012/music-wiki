@@ -11,9 +11,10 @@ from flask import (
     url_for,
 )
 
-from routes.safe import parallel, safe
-from services import facts, genres, lastfm
+from routes.safe import background, parallel, safe
+from services import deezer, facts, genres, wiki
 from services import musicbrainz as mb
+from services.auth import current_user
 
 bp = Blueprint("main", __name__)
 log = logging.getLogger("musicwiki.external")
@@ -39,6 +40,10 @@ def _cache():
 
 def _store():
     return current_app.extensions["wiki_store"]
+
+
+def _social():
+    return current_app.extensions["social"]
 
 
 @bp.route("/")
@@ -69,44 +74,39 @@ def _fmt_duration(sec):
     return f"{sec // 60}:{sec % 60:02d}" if sec else ""
 
 
-def _lastfm_results(kind, genre):
-    """Топ Last.fm по тегу -> строки таблицы. Возвращает (results, failed).
+def _genre_top_results(kind, genre_key):
+    """Топ Deezer по жанру -> строки таблицы. Возвращает (results, failed).
 
-    У Last.fm часто нет MBID, поэтому ссылки ведут на */lookup: там мы
+    У Deezer часто нет MBID, поэтому ссылки ведут на */lookup: там мы
     сами найдём нужную страницу в MusicBrainz по имени.
     """
     if kind == "artist":
         items, failed = safe(
-            "Last.fm: топ артистов по тегу", lastfm.tag_top_artists, genre["lastfm"]
+            "Deezer: топ артистов по жанру", deezer.genre_top_artists, genre_key
         )
         rows = [
             {
                 "rank": a["rank"],
                 "name": a["name"],
-                "href": url_for(".artist_lookup", name=a["name"], mbid=a["mbid"] or ""),
+                "href": url_for(".artist_lookup", name=a["name"], mbid=""),
             }
             for a in items or []
         ]
         return rows, failed
 
     items, failed = safe(
-        "Last.fm: топ треков по тегу", lastfm.tag_top_tracks, genre["lastfm"]
+        "Deezer: топ треков по жанру", deezer.genre_top_tracks, genre_key
     )
     rows = []
     for t in items or []:
-        artist_href = url_for(
-            ".artist_lookup", name=t["artist"], mbid=t["artist_mbid"] or ""
-        )
+        artist_href = url_for(".artist_lookup", name=t["artist"], mbid="")
         rows.append(
             {
                 "rank": t["rank"],
                 "title": t["title"],
                 "length": _fmt_duration(t["duration"]),
                 "href": url_for(
-                    ".track_lookup",
-                    artist=t["artist"],
-                    title=t["title"],
-                    mbid=t["mbid"] or "",
+                    ".track_lookup", artist=t["artist"], title=t["title"], mbid=""
                 ),
                 "artists": [{"name": t["artist"], "join": "", "href": artist_href}],
             }
@@ -130,14 +130,14 @@ def search():
 
     results, error, notice, source, lfm_mode = [], None, None, "MusicBrainz", False
 
-    # Чистый жанр без текста: сначала пробуем топ Last.fm (там известные имена).
+    # Чистый жанр без текста: сначала пробуем топ Deezer (там известные имена).
     # Не вышло - молча переходим на поиск MusicBrainz с фильтром по тегу
-    if genre and not q and current_app.config["LASTFM_API_KEY"]:
-        results, failed = _lastfm_results(kind, genre)
+    if genre and not q:
+        results, failed = _genre_top_results(kind, genre_key)
         if results:
-            lfm_mode, source = True, f"Last.fm, тег «{genre['lastfm']}»"
+            lfm_mode, source = True, f"Deezer, жанр «{genre['label']}»"
         elif failed:
-            notice = "Last.fm временно недоступен, показываю данные MusicBrainz."
+            notice = "Deezer временно недоступен, показываю данные MusicBrainz."
 
     if not lfm_mode:
         extra = None
@@ -156,11 +156,12 @@ def search():
             error = "MusicBrainz не понял запрос. Попробуйте убрать спецсимволы."
 
     # Аналитика: каждый выполненный поиск (текст и/или жанр) пишем в
-    # search_queries, чтобы потом можно было посчитать самые частые запросы
-    try:
-        _store().log_search(q, kind, genre_key or None, len(results))
-    except Exception:  # noqa: BLE001
-        log.error("Не удалось записать поисковый запрос в БД", exc_info=True)
+    # search_queries, чтобы потом можно было посчитать самые частые запросы.
+    # В фоне: запись не влияет на ответ и не должна задерживать страницу
+    store = _store()
+    background(
+        "Аналитика поиска", store.log_search, q, kind, genre_key or None, len(results)
+    )
 
     heading = " / ".join(part for part in (q, genre["label"] if genre else "") if part)
     return render_template(
@@ -193,18 +194,39 @@ def track(mbid):
         tab = "general"
 
     rec = mb.get_recording(mbid, with_release_credits=(tab != "general"))
-    try:
-        _store().upsert_track(rec, album_mbid=(rec.get("release") or {}).get("id"))
-    except Exception:  # noqa: BLE001
-        log.error("Не удалось сохранить трек %s в БД", mbid, exc_info=True)
+    # Сохранение карточки в БД - в фоне: страница не ждёт сеть до Supabase
+    background(
+        "Сохранение трека",
+        _store().upsert_track,
+        rec,
+        album_mbid=(rec.get("release") or {}).get("id"),
+    )
     main_artist = rec["artists"][0]["name"] if rec["artists"] else None
     lfm, lfm_failed = None, False
+    similar_tracks = []
     if main_artist:
-        lfm, lfm_failed = safe(
-            "Last.fm: трек", lastfm.track_info, main_artist, rec["title"]
+        res = parallel(
+            {
+                "info": ("Deezer: трек", deezer.track_info, (main_artist, rec["title"])),
+                "similar": ("Deezer: похожие треки", deezer.similar_tracks, (main_artist, rec["title"])),
+            }
         )
+        lfm = res["info"][0]
+        lfm_failed = res["info"][1]
+        similar_tracks = res["similar"][0] or []
+    user = current_user()
     return render_template(
-        "track.html", rec=rec, lfm=lfm, lfm_failed=lfm_failed, tab=tab, tabs=TRACK_TABS
+        "track.html",
+        rec=rec,
+        lfm=lfm,
+        lfm_failed=lfm_failed,
+        similar_tracks=similar_tracks,
+        tab=tab,
+        tabs=TRACK_TABS,
+        liked=bool(user) and _social().is_liked(user["id"], "track", mbid),
+        comments=_social().comments("track", mbid),
+        rating=_social().rating_summary("track", mbid),
+        next_url=request.full_path,
     )
 
 
@@ -232,14 +254,11 @@ def track_lookup():
 def _artist_page(mbid):
     """Все данные страницы артиста. Возвращает (page, from_cache).
 
-    Кэш двухуровневый: сырые ответы MusicBrainz/Last.fm кэшируются внутри
-    сервисов, а здесь на 24 часа кэшируется уже собранная страница целиком,
-    чтобы повторный заход вообще не трогал сеть.
+    Кэш двухуровневый: сырые ответы внешних API кэшируются внутри сервисов,
+    а здесь на 24 часа кэшируется уже собранная страница целиком, чтобы
+    повторный заход вообще не трогал сеть.
     """
-    lfm_on = bool(current_app.config["LASTFM_API_KEY"])
-    # В ключ входит "включён ли Last.fm": после добавления ключа в .env
-    # страница соберётся заново уже с биографией, а не возьмётся старая из кэша
-    key = f"page:artist:{mbid}:{int(lfm_on)}"
+    key = f"page:artist:{mbid}:v6"
     page = _cache().get(key)
     if page is not None:
         return page, True
@@ -256,8 +275,11 @@ def _artist_page(mbid):
     res = parallel(
         {
             "disco": ("MusicBrainz: дискография", mb.get_discography, (mbid,)),
-            "info": ("Last.fm: биография", lastfm.artist_info, (core["name"],)),
-            "similar": ("Last.fm: похожие артисты", lastfm.similar_artists, (core["name"],)),
+            "info": ("Википедия: биография", wiki.summary, (core["name"], "группа музыкант")),
+            "similar": ("Deezer: похожие артисты", deezer.similar_artists, (core["name"],)),
+            "photo": ("Deezer: фото артиста", deezer.artist_info, (core["name"],)),
+            "covers": ("Deezer: обложки альбомов", deezer.artist_albums, (core["name"],)),
+            "top": ("Deezer: популярные треки", deezer.artist_top_tracks, (core["name"],)),
         }
     )
     page = {
@@ -265,15 +287,21 @@ def _artist_page(mbid):
         "disco": res["disco"][0],
         "info": res["info"][0],
         "similar": res["similar"][0] or [],
+        "photo": res["photo"][0],
+        "covers": res["covers"][0] or [],
+        "top_tracks": res["top"][0] or [],
         "failed": {name: failed for name, (_, failed) in res.items()},
     }
     if page["disco"]:
-        facts.index_releases(core, page["disco"])
-    _persist_artist_page(core, page["disco"])
-    # Частичные данные (что-то упало) НЕ кэшируем: иначе плашка "Last.fm
-    # недоступен" провисела бы сутки. В следующий раз просто попробуем снова
-    if not any(page["failed"].values()):
-        _cache().set(key, page, current_app.config["ARTIST_PAGE_TTL"])
+        background("Индекс релизов", facts.index_releases, core, page["disco"])
+    background("Сохранение артиста", _persist_artist_page, core, page["disco"])
+    # Полностью успешную страницу держим сутки. Если что-то необязательное
+    # упало, кэшируем ненадолго: повторный заход не будет каждый раз
+    # ждать внешние сервисы, но плашка "недоступен" не провисит сутки
+    ttl = current_app.config["ARTIST_PAGE_TTL"]
+    if any(page["failed"].values()):
+        ttl = current_app.config["ARTIST_PARTIAL_TTL"]
+    _cache().set(key, page, ttl)
     return page, False
 
 
@@ -306,7 +334,16 @@ def artist(mbid):
             "MusicBrainz не ответил. Подробности в логе сервера.",
             retry=True,
         )
-    return render_template("artist.html", **page, from_cache=from_cache)
+    user = current_user()
+    return render_template(
+        "artist.html",
+        **page,
+        from_cache=from_cache,
+        liked=bool(user) and _social().is_liked(user["id"], "artist", mbid),
+        comments=_social().comments("artist", mbid),
+        rating=_social().rating_summary("artist", mbid),
+        next_url=request.full_path,
+    )
 
 
 @bp.route("/artist/lookup")

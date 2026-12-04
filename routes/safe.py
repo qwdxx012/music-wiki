@@ -1,4 +1,4 @@
-"""Обёртки для внешних вызовов (MusicBrainz, Last.fm).
+"""Обёртки для внешних вызовов (MusicBrainz, Last.fm) и фоновых задач.
 """
 
 import logging
@@ -7,6 +7,10 @@ from concurrent.futures import ThreadPoolExecutor
 from flask import current_app
 
 log = logging.getLogger("musicwiki.external")
+
+# Один пул на процесс для "записей в БД не в ответе": аналитика и сохранение
+# карточек не должны задерживать страницу сетью до Supabase
+_bg_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="mw-bg")
 
 
 def safe(label, fn, *args, reraise=(), **kwargs):
@@ -44,3 +48,22 @@ def parallel(jobs):
     with ThreadPoolExecutor(max_workers=max(1, len(jobs))) as pool:
         futures = {name: pool.submit(run, *job) for name, job in jobs.items()}
         return {name: future.result() for name, future in futures.items()}
+
+
+def background(label, fn, *args, **kwargs):
+    """Выполняет fn(*args) в фоне, не задерживая ответ пользователю.
+
+    Записи в Supabase (аналитика поиска/распознавания, сохранение карточек)
+    нужны, но не влияют на содержимое страницы. Ждать их сетевой round-trip
+    в каждом запросе - это лишние ~0.3 с на переход. Ошибки только логируем.
+    """
+    app = current_app._get_current_object()
+
+    def run():
+        with app.app_context():
+            try:
+                fn(*args, **kwargs)
+            except Exception as exc:  # noqa: BLE001
+                log.error("Фоновый вызов «%s» упал: %s", label, exc, exc_info=True)
+
+    _bg_pool.submit(run)

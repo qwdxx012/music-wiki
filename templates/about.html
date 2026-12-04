@@ -1,7 +1,7 @@
 {% extends "layout.html" %}
 {% from "_macros.html" import title_bar, silk %}
 {% block title %}О проекте{% endblock %}
-{% block description %}О проекте Music Wiki: технологии Flask и Supabase, внешние API MusicBrainz, Last.fm, AudD и Cover Art Archive.{% endblock %}
+{% block description %}О проекте Music Wiki: музыкальная энциклопедия в стиле Windows XP на Flask и Supabase.{% endblock %}
 {% block content %}
 <section class="window">
   {{ title_bar("О проекте: Music Wiki", url_for('main.index')) }}
@@ -13,8 +13,21 @@
         <p>Музыкальная вики в стиле Windows XP: поиск песен и исполнителей,
           карточки треков с информацией о студии и составе, биографии и похожие
           артисты, распознавание песни по записи с микрофона или по файлу.</p>
+        <p>Можно зарегистрироваться, чтобы получить личный профиль: имя,
+          любимый жанр и пару слов о себе.</p>
       </div>
     </div>
+
+    <fieldset>
+      <legend>Возможности</legend>
+      <ul class="credit-list">
+        <li>Поиск песен и исполнителей, фильтр по жанрам и эпохам.</li>
+        <li>Карточки треков: альбом, год, студия, продюсеры, состав и авторы.</li>
+        <li>Страницы исполнителей: биография, дискография и похожие артисты.</li>
+        <li>Распознавание музыки по короткой записи.</li>
+        <li>Личный профиль с регистрацией и входом.</li>
+      </ul>
+    </fieldset>
 
     <fieldset>
       <legend>Технологии</legend>
@@ -23,39 +36,9 @@
         <tr><th>Веб-фреймворк:</th><td>Flask (шаблоны Jinja2)</td></tr>
         <tr><th>HTTP-запросы:</th><td>requests</td></tr>
         <tr><th>База данных:</th><td>Supabase (PostgreSQL)</td></tr>
+        <tr><th>Аккаунты:</th><td>Supabase Auth + профили в PostgreSQL</td></tr>
         <tr><th>Интерфейс:</th><td>HTML, CSS, немного JavaScript</td></tr>
       </table>
-    </fieldset>
-
-    <fieldset>
-      <legend>Внешние API</legend>
-      <div class="sunken-panel table-wrap">
-        <table class="interactive explorer">
-          <thead><tr><th>Сервис</th><th>Для чего</th><th>Условия</th></tr></thead>
-          <tbody>
-            <tr>
-              <td><a href="https://musicbrainz.org/doc/MusicBrainz_API" target="_blank" rel="noopener">MusicBrainz</a></td>
-              <td>поиск, треки, артисты, дискография, студии и состав</td>
-              <td>бесплатно, без ключа, до 1 запроса в секунду</td>
-            </tr>
-            <tr>
-              <td><a href="https://www.last.fm/api" target="_blank" rel="noopener">Last.fm</a></td>
-              <td>биографии, похожие артисты, топы по жанрам, обложки</td>
-              <td>бесплатный API-ключ, некоммерческое использование</td>
-            </tr>
-            <tr>
-              <td><a href="https://audd.io/" target="_blank" rel="noopener">AudD</a></td>
-              <td>распознавание песни по аудио</td>
-              <td>бесплатный тариф, 300 запросов</td>
-            </tr>
-            <tr>
-              <td><a href="https://coverartarchive.org/" target="_blank" rel="noopener">Cover Art Archive</a></td>
-              <td>обложки альбомов</td>
-              <td>бесплатно, без ключа</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
     </fieldset>
 
     <div class="dialog-buttons">

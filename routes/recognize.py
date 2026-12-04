@@ -13,7 +13,7 @@ from flask import (
 )
 from werkzeug.exceptions import RequestEntityTooLarge
 
-from routes.safe import safe
+from routes.safe import background, safe
 from services import audd
 from services import musicbrainz as mb
 
@@ -147,13 +147,16 @@ def recognize():
     mbid = _find_mbid(match)
 
     # Аналитика: каждое успешное распознавание AudD пишем в таблицу
-    # recognitions (services/store.py), даже если MusicBrainz не нашёл MBID
-    try:
-        current_app.extensions["wiki_store"].log_recognition(
-            match["artist"], match["title"], match.get("score"), track_mbid=mbid
-        )
-    except Exception:  # noqa: BLE001
-        log.error("Не удалось записать распознавание в БД", exc_info=True)
+    # recognitions (services/store.py), даже если MusicBrainz не нашёл MBID.
+    # В фоне: не задерживаем переход на карточку трека записью в БД
+    background(
+        "Аналитика распознавания",
+        current_app.extensions["wiki_store"].log_recognition,
+        match["artist"],
+        match["title"],
+        match.get("score"),
+        track_mbid=mbid,
+    )
 
     if mbid:
         flash(f"Распознано: {label}{note}")

@@ -15,8 +15,8 @@
   <meta property="og:description" content="{{ self.description()|trim }}">
   <meta property="og:site_name" content="Music Wiki">
   <link rel="icon" href="{{ url_for('static', filename='img/silk/music.png') }}" type="image/png">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/xp.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/xp.css') }}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}?v={{ asset_v }}">
 </head>
 <body>
 {% from "_macros.html" import title_bar, silk %}
@@ -30,6 +30,16 @@
         <a href="{{ url_for('main.search', q='Bohemian Rhapsody', type='track') }}" {% if endpoint == 'main.search' %}class="active"{% endif %}><u>П</u>оиск</a>
         <a href="{{ url_for('recognize.recognize') }}" {% if endpoint.startswith('recognize.') %}class="active"{% endif %}><u>Ч</u>то играет?</a>
         <a href="{{ url_for('main.about') }}" {% if endpoint == 'main.about' %}class="active"{% endif %}><u>О</u> проекте</a>
+        {% if auth_enabled %}
+        <span class="menubar-spacer" aria-hidden="true"></span>
+        {% if current_user %}
+        <a href="{{ url_for('auth.profile') }}" {% if endpoint.startswith('auth.') %}class="active"{% endif %} title="Ваш профиль">{{ silk('user') }}{{ current_user.display_name }}</a>
+        <a href="{{ url_for('auth.logout') }}">Выход</a>
+        {% else %}
+        <a href="{{ url_for('auth.login') }}" {% if endpoint == 'auth.login' %}class="active"{% endif %}>{{ silk('user') }}Вход</a>
+        <a href="{{ url_for('auth.register') }}" {% if endpoint == 'auth.register' %}class="active"{% endif %}>Регистрация</a>
+        {% endif %}
+        {% endif %}
       </nav>
       {# Единственное текстовое поле поиска на странице /search: сама страница
          результатов своего поля не имеет, только фильтр по жанру #}
@@ -51,12 +61,6 @@
     {% endfor %}
     {% block content %}{% endblock %}
   </main>
-
-  <footer class="status-bar site-footer">
-    <p class="status-bar-field">Данные: MusicBrainz{% if lastfm_enabled %}, Last.fm{% else %} (Last.fm выключен: нет ключа){% endif %}</p>
-    <p class="status-bar-field">Иконки: <a href="{{ url_for('main.about') }}#credits">Silk, CC BY 2.5</a></p>
-    <p class="status-bar-field">{{ now.strftime('%H:%M') }}</p>
-  </footer>
 </div>
 
 {# Маскот: анимированная SD-карта в правом нижнем углу.
@@ -73,7 +77,7 @@
   <img class="mascot-img" src="{{ url_for('static', filename='img/mascot-small.gif') }}" width="160" height="112" alt="">
   <span id="mascot-tip" class="mascot-tooltip" role="tooltip">{{ mascot_quote }}</span>
 </a>
-<script src="{{ url_for('static', filename='js/mascot.js') }}"></script>
-<script src="{{ url_for('static', filename='js/recorder.js') }}"></script>
+<script src="{{ url_for('static', filename='js/mascot.js') }}?v={{ asset_v }}"></script>
+<script src="{{ url_for('static', filename='js/recorder.js') }}?v={{ asset_v }}"></script>
 </body>
 </html>

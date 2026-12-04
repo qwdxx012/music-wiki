@@ -7,10 +7,14 @@ from supabase import create_client
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config import Config
+from routes.auth import bp as auth_bp
 from routes.main import bp as main_bp
 from routes.recognize import bp as recognize_bp
 from routes.seo import bp as seo_bp
+from routes.social import bp as social_bp
+from services.auth import AuthService, current_user
 from services.cache import DiskCache
+from services.social import SocialStore
 from services.store import WikiStore
 from services.quotes import MUSIC_QUOTES
 
@@ -45,10 +49,16 @@ def create_app(config_class=Config):
     app.extensions["disk_cache"] = DiskCache(supabase)
     # Структурированная база проекта (db/supabase_schema.sql)
     app.extensions["wiki_store"] = WikiStore(supabase)
+    # Регистрация/вход: пользователи и профиль в Supabase Auth (user_metadata)
+    app.extensions["auth"] = AuthService(supabase_url, supabase_key)
+    # Коллекции, отзывы, рейтинги и достижения пользователей
+    app.extensions["social"] = SocialStore(supabase)
 
     app.register_blueprint(main_bp)
     app.register_blueprint(recognize_bp)
     app.register_blueprint(seo_bp)
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(social_bp)
 
     @app.after_request
     def add_api_noindex(response):
@@ -67,11 +77,14 @@ def create_app(config_class=Config):
 
     @app.context_processor
     def inject_globals():
-        # Эти переменные доступны в любом шаблоне без передачи из каждого роута
+        # Текущий пользователь из сессии (id + имя). Полный профиль читает
+        # только страница профиля, чтобы не ходить в базу на каждый переход
         return {
             "now": datetime.now(),
             "site_url": app.config["SITE_URL"].rstrip("/"),
-            "lastfm_enabled": bool(app.config["LASTFM_API_KEY"]),
+            "asset_v": app.config["ASSET_VERSION"],
+            "auth_enabled": app.config["AUTH_ENABLED"],
+            "current_user": current_user(),
             "audd_enabled": bool(app.config["AUDD_API_TOKEN"]),
             "max_upload_mb": app.config["MAX_UPLOAD_MB"],
             # Цитата для подсказки маскота: сервер кладёт одну случайную
