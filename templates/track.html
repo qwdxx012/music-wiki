@@ -1,5 +1,5 @@
 {% extends "layout.html" %}
-{% from "_macros.html" import title_bar, artist_links, people, cover, like_button, review_block %}
+{% from "_macros.html" import title_bar, artist_links, people, cover, like_button, review_block, silk %}
 {% block title %}{{ rec.title }} - запись{% endblock %}
 {% block description %}Запись {{ rec.title }}{% if rec.artists %} исполнителя {{ rec.artists[0].name }}{% endif %}: альбом, год, студия, авторы и состав.{% endblock %}
 {% block content %}
@@ -40,6 +40,12 @@
               {% endif %}
               <tr><th>Релизов:</th><td>{{ rec.release_count }}</td></tr>
             </table>
+            {% if lfm and lfm.preview %}
+            <div class="preview-player">
+              <label class="preview-label">{{ silk('sound') }}Послушать отрывок (30 сек):</label>
+              <audio controls preload="none" src="{{ lfm.preview }}"></audio>
+            </div>
+            {% endif %}
             <div class="props-actions">
               {{ like_button('track', rec.id, rec.title, first_artist.name if first_artist else '', liked, next_url, current_user) }}
             </div>

@@ -237,3 +237,27 @@ def test_wiki_split_long_paragraphs():
     assert all(len(p) <= MAX_PARA for p in parts)
     # Короткий абзац не трогаем
     assert _split_long("Короткий абзац.") == ["Короткий абзац."]
+
+
+def test_public_profile_route_present(app):
+    rules = {r.rule for r in app.url_map.iter_rules()}
+    assert "/u/<uid>" in rules
+
+
+def test_public_profile_unknown_user_404(client):
+    # Без Supabase Auth профиль не находится -> 404
+    response = client.get("/u/00000000-0000-0000-0000-000000000000")
+    assert response.status_code == 404
+
+
+def test_index_shows_feed_section(client):
+    html = client.get("/").get_data(as_text=True)
+    assert "Что нового на сайте" in html
+
+
+def test_social_feed_and_activity_methods():
+    from services.social import SocialStore
+    # Без клиента методы возвращают пустые значения, но не падают
+    s = SocialStore(None)
+    assert s.feed() == []
+    assert s.activity("x") == []

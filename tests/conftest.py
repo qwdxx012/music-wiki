@@ -43,7 +43,7 @@ class FakeWikiStore:
 
 
 class FakeSocial:
-    """Пустые коллекции/отзывы для тестов."""
+    """Пустые коллекции/отзывы/лента для тестов."""
 
     def likes(self, uid):
         return {"artists": [], "tracks": []}
@@ -56,6 +56,12 @@ class FakeSocial:
 
     def rating_summary(self, kind, mbid):
         return {"avg": 0, "count": 0}
+
+    def feed(self, limit=15):
+        return []
+
+    def activity(self, uid, limit=20):
+        return []
 
     def stats(self, uid):
         return {"likes": 0, "comments": 0}

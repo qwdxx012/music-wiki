@@ -403,6 +403,22 @@ details.more { margin-top: 10px; }
 
 .similar-list li { margin-bottom: 4px; }
 
+/* ----- превью-плеер на странице трека ----- */
+.preview-player { margin: 12px 0; }
+.preview-label { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-weight: bold; }
+.preview-player audio { width: 100%; max-width: 420px; height: 32px; }
+
+/* ----- лента активности ----- */
+.activity-feed { list-style: none; margin: 0; padding: 0; }
+.activity-item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+  padding: 6px 0; border-top: 1px solid #e0ded6; line-height: 1.5;
+}
+.activity-item:first-child { border-top: 0; }
+.activity-item .silk { flex: 0 0 auto; }
+.activity-date { margin-left: auto; font-size: 11px; }
+.profile-bio { max-width: 74ch; line-height: 1.6; }
+
 /* ----- полная биография на странице артиста ----- */
 /* Текст занимает всю ширину окна в две колонки (как в вики/газете):
    строки остаются читаемыми, а правая часть не пустует. На узких экранах

@@ -1,0 +1,81 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import title_bar, silk, activity_feed %}
+{% block title %}Профиль — {{ profile.display_name }}{% endblock %}
+{% block description %}Профиль {{ profile.display_name }} в Music Wiki: коллекция, достижения и лента активности.{% endblock %}
+{% block content %}
+<section class="window">
+  {{ title_bar("Профиль пользователя", url_for('main.index')) }}
+  <div class="window-body">
+    <div class="account-head">
+      <span class="account-avatar" role="img" aria-label="Аватар">{{ silk('user', 64) }}</span>
+      <div>
+        <h1 class="props-title">{{ profile.display_name }}</h1>
+        {% if profile.created_at %}<p class="muted">в Music Wiki с {{ profile.created_at[:10] }}</p>{% endif %}
+        {% if profile.favorite_genre %}
+        <p class="muted">Любимый жанр: {{ genres[profile.favorite_genre].label if profile.favorite_genre in genres else profile.favorite_genre }}</p>
+        {% endif %}
+        <p class="level-line">{{ silk('wand') }} Уровень: <b>{{ achievements.level }}</b>
+          <span class="muted">· {{ achievements.points }} очков</span>
+        </p>
+        {% if is_me %}
+        <p><a class="btn" href="{{ url_for('auth.profile') }}">Редактировать профиль</a></p>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if profile.bio %}<p class="profile-bio">{{ profile.bio }}</p>{% endif %}
+
+    {% if achievements.badges %}
+    <fieldset>
+      <legend>Достижения ({{ achievements.badges|length }} из {{ achievements.total_badges }})</legend>
+      <div class="badge-grid">
+        {% for b in achievements.badges %}
+        <div class="badge" title="{{ b.desc }}">
+          {{ silk(b.icon, 32) }}
+          <span class="badge-title">{{ b.title }}</span>
+          <span class="muted badge-desc">{{ b.desc }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </fieldset>
+    {% endif %}
+
+    <fieldset>
+      <legend>Коллекция</legend>
+      {% if likes.artists or likes.tracks %}
+      <div class="collection-cols">
+        <div>
+          <h3 class="bio-heading">Артисты ({{ likes.artists|length }})</h3>
+          {% if likes.artists %}
+          <ul class="credit-list">
+            {% for a in likes.artists %}
+            <li><a class="icon-artist" href="{{ url_for('main.artist', mbid=a.id) }}">{{ a.title }}</a>
+              {% if a.subtitle %}<span class="muted">{{ a.subtitle }}</span>{% endif %}</li>
+            {% endfor %}
+          </ul>
+          {% else %}<p class="muted">Пусто</p>{% endif %}
+        </div>
+        <div>
+          <h3 class="bio-heading">Треки ({{ likes.tracks|length }})</h3>
+          {% if likes.tracks %}
+          <ul class="credit-list">
+            {% for t in likes.tracks %}
+            <li><a class="icon-track" href="{{ url_for('main.track', mbid=t.id) }}">{{ t.title }}</a>
+              {% if t.subtitle %}<span class="muted">{{ t.subtitle }}</span>{% endif %}</li>
+            {% endfor %}
+          </ul>
+          {% else %}<p class="muted">Пусто</p>{% endif %}
+        </div>
+      </div>
+      {% else %}
+      <p class="muted">Коллекция пока пуста.</p>
+      {% endif %}
+    </fieldset>
+
+    <fieldset>
+      <legend>Лента активности</legend>
+      {{ activity_feed(activity, empty="Пользователь ещё не проявлял активности.") }}
+    </fieldset>
+  </div>
+</section>
+{% endblock %}

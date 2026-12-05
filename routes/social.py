@@ -34,7 +34,9 @@ def like():
     if kind not in ("artist", "track") or not mbid:
         flash("Не удалось определить объект.")
         return _back(url_for("main.index"))
-    liked = _social().toggle_like(user["id"], kind, mbid, title, subtitle)
+    liked = _social().toggle_like(
+        user["id"], kind, mbid, title, subtitle, name=user["display_name"]
+    )
     flash("Добавлено в коллекцию." if liked else "Удалено из коллекции.")
     return _back(url_for("main.index"))
 
@@ -49,11 +51,12 @@ def comment():
     mbid = request.form.get("mbid", "").strip()
     text = request.form.get("text", "").strip()
     rating = request.form.get("rating", "").strip()
+    title = request.form.get("title", "").strip()
     if kind not in ("artist", "track") or not mbid or not (text or rating):
         flash("Напишите отзыв или поставьте оценку.")
         return _back(url_for("main.index"))
     _social().add_comment(
-        user["id"], user["display_name"], kind, mbid, text, rating or None
+        user["id"], user["display_name"], kind, mbid, text, rating or None, title=title
     )
     flash("Спасибо за отзыв!")
     return _back(url_for("main.index"))

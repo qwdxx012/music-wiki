@@ -138,6 +138,8 @@ def track_info(artist, title):
         "album": album.get("title"),
         "image": album.get("cover_xl") or album.get("cover_big"),
         "url": t.get("link"),
+        "preview": t.get("preview"),  # 30-секундный отрывок MP3
+        "duration": t.get("duration"),
         "source": "Deezer",
     }
 

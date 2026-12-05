@@ -53,6 +53,7 @@ def index():
         today=facts.on_this_day(),
         ticker=facts.ticker_facts(),
         genres=genres.GENRES,
+        feed=_social().feed(12),
     )
 
 

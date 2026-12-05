@@ -156,3 +156,32 @@ def profile():
         likes=likes,
         achievements=achievements.achievements(stats),
     )
+
+
+@bp.route("/u/<uid>")
+def public_profile(uid):
+    """Публичный профиль: имя, уровень, коллекция и лента активности."""
+    service = _service()
+    profile = service.get_profile(uid)
+    if not profile:
+        return (
+            render_template(
+                "error.html",
+                title="Профиль не найден",
+                message="Такого пользователя нет или профиль удалён.",
+                kind="error",
+            ),
+            404,
+        )
+    social = current_app.extensions["social"]
+    likes = social.likes(uid)
+    stats = social.stats(uid)
+    return render_template(
+        "public_profile.html",
+        profile=profile,
+        likes=likes,
+        achievements=achievements.achievements(stats),
+        activity=social.activity(uid),
+        genres=genres.GENRES,
+        is_me=bool(current_user()) and current_user()["id"] == uid,
+    )

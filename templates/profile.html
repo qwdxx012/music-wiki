@@ -15,6 +15,7 @@
         <p class="level-line">{{ silk('wand') }} Уровень: <b>{{ achievements.level }}</b>
           <span class="muted">· {{ achievements.points }} очков{% if achievements.next %} · до «{{ achievements.next.title }}» осталось {{ achievements.next.left }}{% endif %}</span>
         </p>
+        <p><a class="btn" href="{{ url_for('auth.public_profile', uid=profile.id) }}">Мой публичный профиль</a></p>
       </div>
     </div>
 

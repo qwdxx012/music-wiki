@@ -49,6 +49,36 @@
 {%- endif -%}
 {%- endmacro %}
 
+{# Лента активности: список событий {uid, name, kind, action, id, title, rating, at}.
+   Ссылки ведут на публичный профиль автора и на артиста/трек. #}
+{% macro activity_feed(events, empty="Пока тихо. Добавьте артиста или трек в коллекцию — событие появится здесь.") -%}
+{% if events %}
+<ul class="activity-feed">
+  {% for e in events %}
+  <li class="activity-item">
+    {% if e.action == 'review' %}
+    {{ silk('information') }}
+    <a href="{{ url_for('auth.public_profile', uid=e.uid) }}">{{ e.name }}</a>
+    оставил отзыв{% if e.rating %} с оценкой <b>{{ e.rating }}★</b>{% endif %} на
+    {% else %}
+    {{ silk('heart') }}
+    <a href="{{ url_for('auth.public_profile', uid=e.uid) }}">{{ e.name }}</a>
+    добавил в коллекцию
+    {% endif %}
+    {% if e.kind == 'artist' %}
+    <a class="icon-artist" href="{{ url_for('main.artist', mbid=e.id) }}">{{ e.title }}</a>
+    {% else %}
+    <a class="icon-track" href="{{ url_for('main.track', mbid=e.id) }}">{{ e.title }}</a>
+    {% endif %}
+    <span class="muted activity-date">{{ e.at[:10] }}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="muted">{{ empty }}</p>
+{% endif %}
+{%- endmacro %}
+
 {# Сегментированный прогресс-бар как в установщиках #}
 {% macro progress(percent) -%}
 <div class="seg-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ percent }}">
@@ -104,6 +134,7 @@
     <form method="post" action="{{ url_for('social.comment') }}" class="review-form">
       <input type="hidden" name="kind" value="{{ kind }}">
       <input type="hidden" name="mbid" value="{{ mbid }}">
+      <input type="hidden" name="title" value="{{ title }}">
       <input type="hidden" name="next" value="{{ next_url }}">
       <div class="field-row">
         <label>Ваша оценка:</label>

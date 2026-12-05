@@ -1,5 +1,5 @@
 {% extends "layout.html" %}
-{% from "_macros.html" import title_bar, recognize_form, silk %}
+{% from "_macros.html" import title_bar, recognize_form, silk, activity_feed %}
 {% block title %}Музыкальная энциклопедия{% endblock %}
 {% block description %}Music Wiki - музыкальная вики в стиле Windows XP: поиск песен и исполнителей, биографии, дискография и распознавание музыки по записи.{% endblock %}
 {% block content %}
@@ -145,4 +145,11 @@
     </div>
   </section>
 </div>
+
+<section class="window">
+  {{ title_bar("Что нового на сайте", level=2) }}
+  <div class="window-body">
+    {{ activity_feed(feed) }}
+  </div>
+</section>
 {% endblock %}
