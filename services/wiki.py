@@ -51,6 +51,12 @@ def _timeout():
 
 def _search(lang, query):
     """Заголовок первой статьи по поисковому запросу или None."""
+    titles = _search_titles(lang, query, limit=1)
+    return titles[0] if titles else None
+
+
+def _search_titles(lang, query, limit=5):
+    """Несколько заголовков статей по поисковому запросу."""
     try:
         resp = requests.get(
             f"https://{lang}.wikipedia.org/w/api.php",
@@ -59,7 +65,7 @@ def _search(lang, query):
                 "list": "search",
                 "srsearch": query,
                 "format": "json",
-                "srlimit": 1,
+                "srlimit": limit,
             },
             headers=_headers(),
             timeout=_timeout(),
@@ -67,8 +73,8 @@ def _search(lang, query):
         resp.raise_for_status()
         hits = (resp.json().get("query") or {}).get("search") or []
     except (requests.RequestException, ValueError):
-        return None
-    return hits[0]["title"] if hits else None
+        return []
+    return [h["title"] for h in hits]
 
 
 def _full_text(lang, title):
@@ -83,7 +89,7 @@ def _full_text(lang, title):
             f"https://{lang}.wikipedia.org/w/api.php",
             params={
                 "action": "query",
-                "prop": "extracts",
+                "prop": "extracts|pageprops",
                 "explaintext": 1,
                 "titles": title,
                 "format": "json",
@@ -99,6 +105,9 @@ def _full_text(lang, title):
         return None
 
     page = next(iter(pages.values()), {})
+    # Страницы-неоднозначности ("Дерево (значения)") не показываем: это не статья
+    if "disambiguation" in (page.get("pageprops") or {}):
+        return None
     raw = (page.get("extract") or "").strip()
     if not raw or "may refer to" in raw[:200]:
         return None
@@ -169,33 +178,58 @@ def _heading_text(text):
     return None
 
 
-def summary(name, kind=""):
-    """Полная биография исполнителя/песни.
+def summary(name, kind="", exact=False):
+    """Полная статья об исполнителе/альбоме/песне.
 
-    kind - подсказка для поиска ("группа", "музыкант", "песня"), чтобы
-    запрос "Кино" не попал на статью про киноискусство. Результат кэшируется,
-    в том числе пустой ({}), чтобы не искать повторно.
+    kind - подсказка для поиска ("группа", "альбом", "песня").
+    exact=True - name уже является точным заголовком статьи (пришёл из Wikidata),
+    его можно брать без проверки. Иначе статья принимается, только если её
+    заголовок действительно содержит название объекта — иначе лучше показать
+    пусто, чем текст о другом треке/альбоме.
     """
     name = (name or "").strip()
     if not name:
         return None
-    key = f"wiki:full3:{kind}:{name.lower()}"
+    key = f"wiki:full6:{kind}:{int(exact)}:{name.lower()}"
     cached = _cache().get(key)
     if cached is not None:
         return cached or None
 
     result = None
-    query = f"{name} {kind}".strip()
-    for lang in ("ru", "en"):
-        for title in (_search(lang, query), name):
-            if not title:
-                continue
-            blocks = _full_text(lang, title)
+    if exact:
+        # Точный заголовок из Wikidata: сразу пробуем русскую и английскую вики
+        for lang in ("ru", "en"):
+            blocks = _full_text(lang, name)
             if blocks:
-                result = {"blocks": blocks, "lang": lang, "title": title}
+                result = {"blocks": blocks, "lang": lang, "title": name}
                 break
-        if result:
-            break
+    else:
+        query = f"{name} {kind}".strip()
+        for lang in ("ru", "en"):
+            candidates = [_search(lang, query)]
+            # добавляем ещё пару результатов поиска, чтобы найти точное совпадение
+            candidates += _search_titles(lang, query, limit=5)
+            for title in candidates:
+                if not title or not _matches(name, title):
+                    continue
+                blocks = _full_text(lang, title)
+                if blocks:
+                    result = {"blocks": blocks, "lang": lang, "title": title}
+                    break
+            if result:
+                break
 
     _cache().set(key, result or {}, WIKI_TTL)
     return result
+
+
+def _norm(text):
+    return re.sub(r"[^\wа-яё]+", "", (text or "").lower())
+
+
+def _matches(name, title):
+    """Заголовок статьи относится к объекту: содержит его название целиком."""
+    n, t = _norm(name), _norm(title)
+    if not n or not t:
+        return False
+    return n in t

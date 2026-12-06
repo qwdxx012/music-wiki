@@ -1,5 +1,5 @@
 {% extends "layout.html" %}
-{% from "_macros.html" import title_bar, recognize_form, silk, activity_feed %}
+{% from "_macros.html" import title_bar, recognize_form, silk, activity_feed, shops_window %}
 {% block title %}Музыкальная энциклопедия{% endblock %}
 {% block description %}Music Wiki - музыкальная вики в стиле Windows XP: поиск песен и исполнителей, биографии, дискография и распознавание музыки по записи.{% endblock %}
 {% block content %}
@@ -42,36 +42,8 @@
 {% endif %}
 
 <div class="grid-2">
-  <section class="window">
-    {{ title_bar("Найти: песни и исполнителей", level=2) }}
-    <div class="window-body">
-      <p>Введите название песни, имя исполнителя или и то и другое.</p>
-      <form action="{{ url_for('main.search') }}" method="get" class="search-form">
-        <div class="field-row-stacked">
-          <label for="q">Что ищем?</label>
-          <input id="q" name="q" type="text" required autofocus placeholder="например: Queen Bohemian Rhapsody">
-        </div>
-        <fieldset>
-          <legend>Искать среди</legend>
-          <div class="field-row">
-            <input id="t-track" type="radio" name="type" value="track" checked>
-            <label for="t-track">треков</label>
-          </div>
-          <div class="field-row">
-            <input id="t-artist" type="radio" name="type" value="artist">
-            <label for="t-artist">исполнителей</label>
-          </div>
-        </fieldset>
-        <div class="dialog-buttons">
-          {# "Мне повезёт": случайный артист из локального кэша, см. main.random_artist #}
-          <a class="btn icon-btn" href="{{ url_for('main.random_artist') }}" title="Случайный исполнитель из уже открытых страниц">
-            {{ silk('wand') }}Мне повезёт
-          </a>
-          <button type="submit" class="default">Найти</button>
-        </div>
-      </form>
-    </div>
-  </section>
+  {# «Где купить»: реальные магазины на карте мира (замена дублирующего поиска) #}
+  {{ shops_window(stores=None, m=shop_map, compact=True) }}
 
   <section class="window" id="recognize">
     {{ title_bar("Что играет?", level=2) }}
@@ -81,6 +53,39 @@
     </div>
   </section>
 </div>
+
+{# «Мне повезёт»: небольшое окно под «Что играет?» со случайной подборкой #}
+<section class="window luck-window">
+  {{ title_bar("Мне повезёт: что послушать", level=2) }}
+  <div class="window-body">
+    <div class="luck-cols">
+      <div>
+        <h3 class="bio-heading">{{ silk('user') }} Случайные исполнители</h3>
+        {% if luck.artists %}
+        <ul class="credit-list">
+          {% for a in luck.artists %}
+          <li><a class="icon-artist" href="{{ url_for('main.artist_lookup', name=a.name, mbid='') }}">{{ a.name }}</a></li>
+          {% endfor %}
+        </ul>
+        {% else %}<p class="muted">Нет данных</p>{% endif %}
+      </div>
+      <div>
+        <h3 class="bio-heading">{{ silk('music') }} Случайные треки</h3>
+        {% if luck.tracks %}
+        <ul class="credit-list">
+          {% for t in luck.tracks %}
+          <li><a class="icon-track" href="{{ url_for('main.track_lookup', artist=t.artist, title=t.title, mbid='') }}">{{ t.title }}</a>
+            <span class="muted">{{ t.artist }}</span></li>
+          {% endfor %}
+        </ul>
+        {% else %}<p class="muted">Нет данных</p>{% endif %}
+      </div>
+    </div>
+    <div class="dialog-buttons">
+      <a class="btn icon-btn default" href="{{ url_for('main.index') }}">{{ silk('wand') }}Обновить подборку</a>
+    </div>
+  </div>
+</section>
 
 {# Ярлыки жанров и эпох, как значки в "Мой компьютер" #}
 <section class="window">
@@ -119,7 +124,6 @@
           {% else %}
           {{ f.date_text }} {{ f.text }}
           {% endif %}
-          <span class="muted">({{ f.source }})</span>
         </p>
         {% else %}
         <p class="muted">Фактов пока нет. Пополните data/on_this_day.json или откройте пару страниц артистов.</p>

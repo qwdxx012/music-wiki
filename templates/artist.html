@@ -27,7 +27,7 @@
           {% if artist.years %}<tr><th>Годы:</th><td>{{ artist.years }}</td></tr>{% endif %}
           {% if artist.genres %}<tr><th>Жанры:</th><td>{{ artist.genres|join(', ') }}</td></tr>{% endif %}
           {% if photo and photo.fans %}
-          <tr><th>Поклонников:</th><td>{{ photo.fans|num }} <span class="muted">(Deezer)</span></td></tr>
+          <tr><th>Поклонников:</th><td>{{ photo.fans|num }}</td></tr>
           {% endif %}
         </table>
         <div class="props-actions">
@@ -89,7 +89,7 @@
             {% for a in disco.albums %}
             <tr>
               <td>{{ a.year or '-' }}</td>
-              <td><a class="icon-album" href="{{ url_for('main.search', q='rgid:' ~ a.id, type='track') }}">{{ a.title }}</a></td>
+              <td><a class="icon-album" href="{{ url_for('main.album', rg_id=a.id) }}">{{ a.title }}</a></td>
               <td>{{ a.type }}</td>
             </tr>
             {% endfor %}
@@ -104,7 +104,7 @@
         <summary>Сборники, концертники и прочее ({{ disco.other_releases|length }})</summary>
         <ul class="credit-list">
           {% for a in disco.other_releases %}
-          <li>{{ a.year or '----' }} <a href="{{ url_for('main.search', q='rgid:' ~ a.id, type='track') }}">{{ a.title }}</a>
+          <li>{{ a.year or '----' }} <a href="{{ url_for('main.album', rg_id=a.id) }}">{{ a.title }}</a>
             <span class="muted">{{ a.type }}</span></li>
           {% endfor %}
         </ul>
@@ -142,11 +142,11 @@
     <div class="album-grid">
       {% for a in covers %}
       <figure class="album-card">
-        {% if a.url %}<a href="{{ a.url }}" target="_blank" rel="noopener">{% endif %}
+        {% if a.rg_id %}<a href="{{ url_for('main.album', rg_id=a.rg_id) }}">{% endif %}
         <img src="{{ a.cover }}" width="140" height="140" loading="lazy" alt="{{ a.title }}">
-        {% if a.url %}</a>{% endif %}
+        {% if a.rg_id %}</a>{% endif %}
         <figcaption>
-          <span class="album-title">{{ a.title }}</span>
+          {% if a.rg_id %}<a href="{{ url_for('main.album', rg_id=a.rg_id) }}" class="album-title">{{ a.title }}</a>{% else %}<span class="album-title">{{ a.title }}</span>{% endif %}
           {% if a.year %}<span class="muted">{{ a.year }}</span>{% endif %}
         </figcaption>
       </figure>
@@ -169,7 +169,7 @@
             <td>{{ loop.index }}</td>
             <td>
               {% if t.cover %}<img class="mini-cover" src="{{ t.cover }}" width="24" height="24" alt="" loading="lazy">{% endif %}
-              {% if t.url %}<a href="{{ t.url }}" target="_blank" rel="noopener">{{ t.title }}</a>{% else %}{{ t.title }}{% endif %}
+              <a href="{{ url_for('main.track_lookup', artist=artist.name, title=t.title, mbid='') }}">{{ t.title }}</a>
             </td>
             <td>{{ (t.duration // 60) ~ ':' ~ '%02d'|format(t.duration % 60) if t.duration else '' }}</td>
           </tr>

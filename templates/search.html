@@ -78,7 +78,7 @@
                 <td>{{ r.year or '-' }}</td>
                 <td>
                   {% if r.album and r.album.rg_id %}
-                  <a class="icon-album" href="{{ url_for('main.search', q='rgid:' ~ r.album.rg_id, type='track') }}">{{ r.album.title }}</a>
+                  <a class="icon-album" href="{{ url_for('main.album', rg_id=r.album.rg_id) }}">{{ r.album.title }}</a>
                   {% elif r.album %}{{ r.album.title }}{% else %}-{% endif %}
                 </td>
                 <td>{{ r.length or '' }}</td>
@@ -111,7 +111,6 @@
   </div>
   <div class="status-bar">
     <p class="status-bar-field">Объектов: {{ results|length }}</p>
-    <p class="status-bar-field">Источник: {{ source }}</p>
   </div>
 </section>
 {% endblock %}

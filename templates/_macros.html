@@ -79,6 +79,122 @@
 {% endif %}
 {%- endmacro %}
 
+{# Карта мира для окна «Где купить»: реальные границы стран + маркеры магазинов.
+   m = результат services.shops.map_svg(): {paths:[{d,selected}], markers, level}.
+   viewBox 0 0 1000 500 — карта уже спроецирована под нужный зум. #}
+{% macro shop_map(m) -%}
+<div class="shop-map" role="img" aria-label="Карта магазинов">
+  <svg viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet" class="shop-map-svg">
+    <rect x="0" y="0" width="1000" height="500" fill="#a9d0ec"/>
+    {% if m.level == 'city' %}
+    {# На уровне города контуры страны неинформативны: рисуем сетку «кварталов» #}
+    <rect x="0" y="0" width="1000" height="500" fill="#dfe7cf"/>
+    <g stroke="#c3cfb2" stroke-width="1">
+      {% for i in range(0, 1001, 50) %}<line x1="{{ i }}" y1="0" x2="{{ i }}" y2="500"/>{% endfor %}
+      {% for j in range(0, 501, 50) %}<line x1="0" y1="{{ j }}" x2="1000" y2="{{ j }}"/>{% endfor %}
+    </g>
+    {% else %}
+    <g class="map-countries">
+      {% for p in m.paths or [] %}
+      <path d="{{ p.d }}" class="map-country{% if p.selected %} map-country-selected{% endif %}"/>
+      {% endfor %}
+    </g>
+    {% endif %}
+    {% for mk in m.markers or [] %}
+    <g class="map-marker" data-idx="{{ loop.index0 }}" tabindex="0">
+      <title>{{ mk.name }} — {{ mk.city }}, {{ mk.country }} ({{ mk.addr }})</title>
+      <circle cx="{{ mk.x }}" cy="{{ mk.y }}" r="{% if m.level == 'city' %}10{% elif m.level == 'country' %}7{% else %}4{% endif %}" class="map-pin"/>
+      {% if m.level == 'city' %}
+      <text x="{{ mk.x }}" y="{{ mk.y - 16 }}" text-anchor="middle" class="map-label">{{ mk.name }}</text>
+      {% endif %}
+    </g>
+    {% endfor %}
+  </svg>
+</div>
+{%- endmacro %}
+
+{# Окно «Где купить»: сначала весь мир, затем страна (приближение), затем город.
+   compact=True — короткий вариант для главной (обзорная карта, без фильтров). #}
+{% macro shops_window(stores, m, countries=None, cities=None, country="", city="", compact=False) -%}
+<section class="window" id="shops">
+  {{ title_bar("Где купить: диски и винил", level=2) }}
+  <div class="window-body">
+    {% if compact %}
+    <p class="muted">Реальные магазины, где продают CD и винил. Откройте карту, чтобы выбрать страну и город.</p>
+    {% else %}
+    <p class="muted">Выберите страну — карта приблизится к ней, затем город.</p>
+    <form class="toolbar" action="{{ url_for('main.shops_page') }}" method="get">
+      <label for="country">Страна:</label>
+      <select id="country" name="country" onchange="this.form.submit()">
+        <option value="">— весь мир —</option>
+        {% for c in countries %}
+        <option value="{{ c }}" {% if c == country %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+      {% if cities %}
+      <label for="city">Город:</label>
+      <select id="city" name="city">
+        <option value="">— вся страна —</option>
+        {% for ct in cities %}
+        <option value="{{ ct }}" {% if ct == city %}selected{% endif %}>{{ ct }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit">Показать</button>
+      {% endif %}
+    </form>
+    {% endif %}
+    <div class="shops-layout">
+      {{ shop_map(m) }}
+      <div>
+        {% if not compact %}
+        <p class="muted shop-zoom-hint">
+          {% if m.level == 'world' %}Весь мир · {{ m.markers|length }} магазинов
+          {% elif m.level == 'country' %}Страна: {{ country }} · {{ m.markers|length }} магазинов
+          {% else %}Город: {{ city }} · {{ m.markers|length }} магазинов{% endif %}
+        </p>
+        {% endif %}
+        <ul class="credit-list shop-list" id="shop-list">
+          {% for s in stores or [] %}
+          <li class="shop-item" data-idx="{{ loop.index0 }}">
+            <b>{{ s.name }}</b> <span class="muted">— {{ s.city }}, {{ s.country }}</span><br>
+            <span class="muted">{{ s.addr }} · {{ s.formats }}</span></li>
+          {% else %}
+          <li class="muted">{% if compact %}Откройте карту, чтобы выбрать страну и город.{% else %}Магазинов не найдено.{% endif %}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+    {% if compact %}
+    <div class="dialog-buttons">
+      <a class="btn default" href="{{ url_for('main.shops_page') }}">Открыть карту магазинов</a>
+    </div>
+    {% else %}
+    <script>
+    (function () {
+      var list = document.getElementById('shop-list');
+      if (!list) return;
+      var items = list.querySelectorAll('.shop-item');
+      var marks = document.querySelectorAll('.shop-map .map-marker');
+      function focus(idx) {
+        items.forEach(function (li) { li.classList.toggle('shop-item-active', li.dataset.idx === idx); });
+        marks.forEach(function (g) { g.classList.toggle('map-marker-active', g.dataset.idx === idx); });
+        var li = list.querySelector('.shop-item[data-idx="' + idx + '"]');
+        if (li) li.scrollIntoView({ block: 'nearest' });
+      }
+      marks.forEach(function (g) {
+        g.addEventListener('click', function () { focus(g.dataset.idx); });
+        g.addEventListener('keydown', function (e) { if (e.key === 'Enter') focus(g.dataset.idx); });
+      });
+      items.forEach(function (li) {
+        li.addEventListener('click', function () { focus(li.dataset.idx); });
+      });
+    })();
+    </script>
+    {% endif %}
+  </div>
+</section>
+{%- endmacro %}
+
 {# Сегментированный прогресс-бар как в установщиках #}
 {% macro progress(percent) -%}
 <div class="seg-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ percent }}">

@@ -1,0 +1,7 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import title_bar, silk, shops_window %}
+{% block title %}Где купить: диски и винил{% endblock %}
+{% block description %}Магазины, где можно купить физические версии альбомов — CD и винил — в разных странах и городах.{% endblock %}
+{% block content %}
+{{ shops_window(stores, m=m, countries=countries, cities=cities, country=country, city=city) }}
+{% endblock %}

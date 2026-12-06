@@ -1,0 +1,49 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import title_bar, silk %}
+{% block title %}Мне повезёт{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block content %}
+<section class="window random-window">
+  {{ title_bar("Мне повезёт", url_for('main.index')) }}
+  <div class="window-body">
+    <div class="tip-body">
+      {{ silk('wand', 32) }}
+      <div>
+        <h1 class="props-title">Случайная подборка</h1>
+        <p class="muted">Пара идей, что послушать. Нажмите на имя, чтобы открыть карточку.</p>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <fieldset>
+        <legend>Исполнители</legend>
+        {% if picks.artists %}
+        <ul class="credit-list">
+          {% for a in picks.artists %}
+          <li><a class="icon-artist" href="{{ url_for('main.artist_lookup', name=a.name, mbid='') }}">{{ a.name }}</a>
+            {% if a.fans %}<span class="muted">{{ a.fans|num }} поклонников</span>{% endif %}</li>
+          {% endfor %}
+        </ul>
+        {% else %}<p class="muted">Нет данных</p>{% endif %}
+      </fieldset>
+
+      <fieldset>
+        <legend>Треки</legend>
+        {% if picks.tracks %}
+        <ul class="credit-list">
+          {% for t in picks.tracks %}
+          <li><a class="icon-track" href="{{ url_for('main.track_lookup', artist=t.artist, title=t.title, mbid='') }}">{{ t.title }}</a>
+            <span class="muted">{{ t.artist }}</span></li>
+          {% endfor %}
+        </ul>
+        {% else %}<p class="muted">Нет данных</p>{% endif %}
+      </fieldset>
+    </div>
+
+    <div class="dialog-buttons">
+      <a class="btn" href="{{ url_for('main.index') }}">На главную</a>
+      <a class="btn default" href="{{ url_for('main.random_artist') }}">Ещё раз</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

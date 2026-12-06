@@ -600,7 +600,29 @@ def get_recording(mbid, with_release_credits=False):
         "genres": _names(rec),
         "credits": credits,
         "cover_url": cover_url,
+        # название статьи Википедии именно о песне (через work -> wikidata)
+        "wiki_title": _song_article_title(rec.get("relations") or []),
     }
+
+
+def _song_article_title(relations):
+    """Статья Википедии о песне: у записи нет прямой ссылки, но есть работа
+    (work), у которой уже есть wikidata. Возвращает заголовок или None."""
+    for rel in relations:
+        if rel.get("target-type") != "work":
+            continue
+        work = rel.get("work") or {}
+        wid = work.get("id")
+        if not wid:
+            continue
+        try:
+            w = _get(f"/work/{wid}", inc="url-rels")
+        except MusicBrainzError:
+            continue
+        title = _article_title_from_rels(w.get("relations") or [])
+        if title:
+            return title
+    return None
 
 
 def get_artist_core(mbid):
@@ -665,3 +687,105 @@ def get_discography(mbid):
         "other_releases": other,
         "count": browse.get("release-group-count", len(albums) + len(other)),
     }
+
+
+def get_album(rg_id):
+    """Альбом/EP: название, исполнитель, жанры, треклист в реальном порядке.
+
+    Треклист берём из конкретного издания (release) — там есть нумерация и
+    порядок, как на диске. Рейтинг MusicBrainz показываем только если голосов
+    достаточно (иначе 3 голоса дают «3/5» и вводят в заблуждение).
+    """
+    rg = _get(
+        f"/release-group/{rg_id}",
+        inc="artist-credits+genres+tags+ratings+releases+url-rels",
+    )
+    artists = _credits(rg.get("artist-credit"))
+
+    # реальный треклист из издания (первое издание группы релизов)
+    releases = rg.get("releases") or []
+    tracks = []
+    if releases:
+        rel = _get(f"/release/{releases[0]['id']}", inc="recordings+artist-credits")
+        for medium in rel.get("media") or []:
+            for t in medium.get("tracks") or []:
+                tracks.append(
+                    {
+                        "id": (t.get("recording") or {}).get("id"),
+                        "number": t.get("number"),
+                        "title": t.get("title", "?"),
+                        "length": _length(t.get("length")),
+                        "artists": _credits(t.get("artist-credit")),
+                    }
+                )
+    if not tracks:
+        # запасной вариант: записи по релиз-группе (без нумерации)
+        data = _get("/recording", query=f"rgid:{rg_id}", limit=100)
+        for i, rec in enumerate(data.get("recordings", []), start=1):
+            tracks.append(
+                {
+                    "id": rec["id"],
+                    "number": str(i),
+                    "title": rec.get("title", "?"),
+                    "length": _length(rec.get("length")),
+                    "artists": _credits(rec.get("artist-credit")),
+                }
+            )
+
+    rating = rg.get("rating") or {}
+    votes = rating.get("votes-count", 0) or 0
+    # ссылка на статью об альбоме через Wikidata (а не биография исполнителя)
+    article = _article_title_from_rels(rg.get("relations") or [])
+
+    return {
+        "id": rg.get("id", rg_id),
+        "title": rg.get("title", "?"),
+        "artists": artists,
+        "type": _rg_type(rg),
+        "year": _year(rg.get("first-release-date")),
+        "date": rg.get("first-release-date", ""),
+        "disambiguation": rg.get("disambiguation", ""),
+        "genres": _names(rg),
+        "tags": [t.get("name") for t in (rg.get("tags") or []) if t.get("name")][:10],
+        "rating": round(rating["value"], 1) if rating.get("value") and votes >= 10 else None,
+        "rating_votes": votes,
+        "release_count": len(releases),
+        "article": article,
+        "tracks": tracks,
+        "cover_url": f"https://coverartarchive.org/release-group/{rg_id}/front-500",
+    }
+
+
+def _article_title_from_rels(relations):
+    """Заголовок статьи Википедии об альбоме из связей (wikidata -> название).
+
+    MusicBrainz хранит ссылку на Wikidata; по ней берём название статьи,
+    чтобы потом открыть именно статью об альбоме, а не о группе.
+    Возвращает строку-запрос для Википедии или None.
+    """
+    for rel in relations:
+        if rel.get("target-type") != "url":
+            continue
+        url = (rel.get("url") or {}).get("resource", "")
+        if "wikidata.org" in url:
+            qid = url.rstrip("/").split("/")[-1]
+            try:
+                resp = requests.get(
+                    "https://www.wikidata.org/w/api.php",
+                    params={
+                        "action": "wbgetentities",
+                        "ids": qid,
+                        "props": "sitelinks",
+                        "format": "json",
+                    },
+                    headers={"User-Agent": current_app.config["MB_USER_AGENT"]},
+                    timeout=current_app.config["HTTP_TIMEOUT"],
+                )
+                links = (resp.json().get("entities", {}).get(qid, {}) or {}).get("sitelinks", {})
+                # Сначала русская статья, иначе английская
+                for site in ("ruwiki", "enwiki"):
+                    if site in links and links[site].get("title"):
+                        return links[site]["title"]
+            except (requests.RequestException, ValueError):
+                return None
+    return None

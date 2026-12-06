@@ -53,12 +53,17 @@
         </div>
         <fieldset>
           <legend>Описание</legend>
-          {% if lfm and lfm.album %}
-            <p>Трек входит в альбом «{{ lfm.album }}».
-              {% if lfm.url %}<span class="muted">Источник: <a href="{{ lfm.url }}" target="_blank" rel="noopener">Deezer</a>.</span>{% endif %}
-            </p>
+          {% if info and info.blocks %}
+            <div class="bio-text">
+            {% for block in info.blocks[:10] %}
+              {% if block.type == 'h' %}<div class="bio-heading" role="heading" aria-level="3">{{ block.text }}</div>
+              {% else %}<p>{{ block.text }}</p>{% endif %}
+            {% endfor %}
+            </div>
+          {% elif lfm and lfm.album %}
+            <p>Трек входит в альбом «{{ lfm.album }}». Отдельной статьи об этой песне пока нет.</p>
           {% elif lfm_failed %}
-            <p class="notice">Описание временно недоступно: Deezer не ответил.</p>
+            <p class="notice">Описание временно недоступно.</p>
           {% else %}
             <p class="muted">Описание отсутствует.</p>
           {% endif %}
@@ -148,8 +153,9 @@
       <a class="btn default" href="{{ url_for('main.artist', mbid=first_artist.id) }}">К исполнителю</a>
       {% endif %}
       <a class="btn" href="{{ url_for('main.search', q=rec.title) }}">Похожие названия</a>
-      <a class="btn" href="https://musicbrainz.org/recording/{{ rec.id }}" target="_blank" rel="noopener">MusicBrainz</a>
-      {% if lfm and lfm.url %}<a class="btn" href="{{ lfm.url }}" target="_blank" rel="noopener">Deezer</a>{% endif %}
+      {% if rec.release and rec.release.rg_id %}
+      <a class="btn" href="{{ url_for('main.album', rg_id=rec.release.rg_id) }}">К альбому</a>
+      {% endif %}
     </div>
   </div>
 </section>
@@ -166,7 +172,7 @@
           <tr>
             <td>
               {% if t.cover %}<img class="mini-cover" src="{{ t.cover }}" width="24" height="24" alt="" loading="lazy">{% endif %}
-              {% if t.url %}<a href="{{ t.url }}" target="_blank" rel="noopener">{{ t.title }}</a>{% else %}{{ t.title }}{% endif %}
+              <a href="{{ url_for('main.track_lookup', artist=t.artist, title=t.title, mbid='') }}">{{ t.title }}</a>
             </td>
             <td>{{ t.artist }}</td>
             <td>{{ (t.duration // 60) ~ ':' ~ '%02d'|format(t.duration % 60) if t.duration else '' }}</td>

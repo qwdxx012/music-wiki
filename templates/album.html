@@ -1,0 +1,83 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import title_bar, artist_links, silk, cover %}
+{% block title %}{{ album.title }} — альбом{% endblock %}
+{% block description %}Альбом {{ album.title }}{% if album.artists %} исполнителя {{ album.artists[0].name }}{% endif %}: обложка, жанры, рейтинг и список треков.{% endblock %}
+{% block content %}
+<section class="window">
+  {{ title_bar("Альбом: " ~ album.title, url_for('main.index')) }}
+  <div class="window-body">
+    <div class="props-general">
+      {{ cover(album.cover, album.cover_url, album.title) }}
+      <div class="props-main">
+        <h1 class="props-title">{{ album.title }}</h1>
+        {% if album.disambiguation %}<p class="muted">({{ album.disambiguation }})</p>{% endif %}
+        <hr class="etched">
+        <table class="props-table">
+          <tr><th>Исполнитель:</th><td>{{ artist_links(album.artists) }}</td></tr>
+          {% if album.type %}<tr><th>Тип:</th><td>{{ album.type }}</td></tr>{% endif %}
+          <tr><th>Год:</th><td>{{ album.date or album.year or 'неизвестен' }}</td></tr>
+          {% set genres = album.genres or album.dz_genres %}
+          {% if genres %}<tr><th>Жанры:</th><td>{{ genres|join(', ') }}</td></tr>{% endif %}
+          {% if album.label %}<tr><th>Лейбл:</th><td>{{ album.label }}</td></tr>{% endif %}
+          <tr><th>Треков:</th><td>{{ album.tracks|length }}</td></tr>
+          {% if album.dz_duration %}
+          <tr><th>Длительность:</th><td>{{ (album.dz_duration // 60) }}:{{ '%02d'|format(album.dz_duration % 60) }}</td></tr>
+          {% endif %}
+          {% if album.release_count %}
+          <tr><th>Изданий:</th><td>{{ album.release_count }}</td></tr>
+          {% endif %}
+          {% if album.rating %}
+          <tr><th>Рейтинг:</th><td>{{ album.rating }} / 5 <span class="muted">({{ album.rating_votes }} голосов)</span></td></tr>
+          {% endif %}
+        </table>
+      </div>
+    </div>
+
+    <fieldset>
+      <legend>Об альбоме</legend>
+      {% if album.info and album.info.blocks %}
+        <div class="bio-text">
+        {% for block in album.info.blocks[:14] %}
+          {% if block.type == 'h' %}<div class="bio-heading" role="heading" aria-level="3">{{ block.text }}</div>
+          {% else %}<p>{{ block.text }}</p>{% endif %}
+        {% endfor %}
+        </div>
+      {% elif album.tags %}
+        <p>Ключевые слова: {{ album.tags|join(', ') }}.</p>
+      {% else %}
+        <p class="muted">Описание этого альбома пока не добавлено.</p>
+      {% endif %}
+    </fieldset>
+
+    <fieldset>
+      <legend>Треклист</legend>
+      {% if album.tracks %}
+      <div class="sunken-panel table-wrap">
+        <table class="interactive explorer">
+          <thead><tr><th>#</th><th>Название</th><th>Исполнитель</th><th>Время</th></tr></thead>
+          <tbody>
+            {% for t in album.tracks %}
+            <tr>
+              <td>{{ t.number or loop.index }}</td>
+              <td>{% if t.id %}<a class="icon-track" href="{{ url_for('main.track', mbid=t.id) }}">{{ t.title }}</a>{% else %}{{ t.title }}{% endif %}</td>
+              <td class="muted">{{ t.artists[0].name if t.artists else '' }}</td>
+              <td>{{ t.length or '' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="muted">Треки этого альбома не найдены.</p>
+      {% endif %}
+    </fieldset>
+
+    <div class="dialog-buttons">
+      {% if album.artists %}
+      <a class="btn default" href="{{ url_for('main.artist', mbid=album.artists[0].id) }}">К исполнителю</a>
+      {% endif %}
+      <a class="btn" href="{{ url_for('main.index') }}">На главную</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

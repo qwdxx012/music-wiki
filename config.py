@@ -45,7 +45,7 @@ class Config:
     # может держать её в кэше час и не перекачивать при каждом переходе.
     # ASSET_VERSION сбрасывает этот кэш у клиентов после обновления сайта
     SEND_FILE_MAX_AGE_DEFAULT = int(os.getenv("STATIC_CACHE_SECONDS", 3600))
-    ASSET_VERSION = os.getenv("ASSET_VERSION", "2026-12-05-1")
+    ASSET_VERSION = os.getenv("ASSET_VERSION", "2026-12-06-7")
 
     # Таймаут на КАЖДЫЙ запрос к внешним API, секунды:
     # если сервис завис, страница не будет висеть вместе с ним

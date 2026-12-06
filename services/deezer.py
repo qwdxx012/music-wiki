@@ -265,3 +265,85 @@ def similar_tracks(artist, title, limit=8):
         if len(out) >= limit:
             break
     return out
+
+
+# Жанры Deezer, среди которых выбираем случайные подборки для «Мне повезёт»
+RANDOM_GENRES = [152, 106, 132, 116, 129, 85, 464, 169, 165, 153, 113, 98, 144, 2, 16, 197, 81, 75]
+
+
+def random_picks(count=8):
+    """Случайные артисты и треки из НЕСКОЛЬКИХ случайных жанров Deezer.
+
+    Чтобы подборка не повторялась между нажатиями, берём несколько случайных
+    жанров, из каждого — весь список артистов/треков, объединяем, убираем
+    дубликаты по имени и выбираем случайное окно нужного размера. Пул
+    получается в сотни позиций, поэтому повторы редки.
+    """
+    import random
+
+    genres = random.sample(RANDOM_GENRES, 3)
+    artists, tracks = {}, {}
+    for gid in genres:
+        for a in genre_top_artists_by_id(gid, limit=100) or []:
+            name = (a.get("name") or "").strip()
+            if name:
+                artists[name.lower()] = {
+                    "name": name,
+                    "fans": a.get("nb_fan"),
+                    "url": a.get("link"),
+                }
+        for t in chart_tracks_by_id(gid, limit=100) or []:
+            title = (t.get("title") or "").strip()
+            artist = (t.get("artist") or {}).get("name", "?")
+            if title:
+                tracks[(title.lower(), artist.lower())] = {
+                    "title": title,
+                    "artist": artist,
+                    "url": t.get("link"),
+                }
+
+    artist_list = list(artists.values())
+    track_list = list(tracks.values())
+    random.shuffle(artist_list)
+    random.shuffle(track_list)
+    return {
+        "artists": artist_list[:count],
+        "tracks": track_list[:count],
+    }
+
+
+def genre_top_artists_by_id(genre_id, limit=30):
+    data = _get(f"/genre/{genre_id}/artists", limit=limit)
+    return (data or {}).get("data") or []
+
+
+def chart_tracks_by_id(genre_id, limit=30):
+    data = _get(f"/chart/{genre_id}/tracks", limit=limit)
+    return (data or {}).get("data") or []
+
+
+def album_info(artist, title):
+    """Обложка, лейбл, число треков, фанаты и жанры альбома по Deezer."""
+    if not (artist and title):
+        return None
+    data = _get("/search/album", q=f'artist:"{artist}" album:"{title}"', limit=1)
+    items = (data or {}).get("data") or []
+    if not items:
+        data = _get("/search/album", q=f"{artist} {title}", limit=1)
+        items = (data or {}).get("data") or []
+    if not items:
+        return None
+    aid = items[0].get("id")
+    if not aid:
+        return None
+    full = _get(f"/album/{aid}") or {}
+    return {
+        "cover": full.get("cover_xl") or full.get("cover_big") or items[0].get("cover_xl"),
+        "label": full.get("label"),
+        "nb_tracks": full.get("nb_tracks"),
+        "fans": full.get("fans"),
+        "release_date": full.get("release_date"),
+        "duration": full.get("duration"),
+        "genres": [g.get("name") for g in (full.get("genres") or {}).get("data", [])],
+        "url": full.get("link"),
+    }

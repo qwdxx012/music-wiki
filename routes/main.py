@@ -12,7 +12,7 @@ from flask import (
 )
 
 from routes.safe import background, parallel, safe
-from services import deezer, facts, genres, wiki
+from services import deezer, facts, genres, shops, wiki
 from services import musicbrainz as mb
 from services.auth import current_user
 
@@ -48,12 +48,31 @@ def _social():
 
 @bp.route("/")
 def index():
+    luck, _ = safe("Deezer: подборка «Мне повезёт»", deezer.random_picks, 4)
     return render_template(
         "index.html",
         today=facts.on_this_day(),
         ticker=facts.ticker_facts(),
         genres=genres.GENRES,
         feed=_social().feed(12),
+        shop_map=shops.map_svg(),
+        luck=luck or {"artists": [], "tracks": []},
+    )
+
+
+@bp.route("/shops")
+def shops_page():
+    """Окно «Где купить»: весь мир -> страна (приближение) -> город."""
+    country = request.args.get("country", "").strip()
+    city = request.args.get("city", "").strip()
+    return render_template(
+        "shops.html",
+        m=shops.map_svg(country or None, city or None),
+        countries=shops.countries(),
+        cities=shops.cities(country) if country else [],
+        stores=shops.search(country or None, city or None),
+        country=country,
+        city=city,
     )
 
 
@@ -205,16 +224,21 @@ def track(mbid):
     main_artist = rec["artists"][0]["name"] if rec["artists"] else None
     lfm, lfm_failed = None, False
     similar_tracks = []
+    info = None
     if main_artist:
+        article = rec.get("wiki_title")
+        wiki_query = article or f'{rec["title"]} {main_artist}'
         res = parallel(
             {
                 "info": ("Deezer: трек", deezer.track_info, (main_artist, rec["title"])),
                 "similar": ("Deezer: похожие треки", deezer.similar_tracks, (main_artist, rec["title"])),
+                "wiki": ("Википедия: песня", wiki.summary, (wiki_query, "песня", bool(article))),
             }
         )
         lfm = res["info"][0]
         lfm_failed = res["info"][1]
         similar_tracks = res["similar"][0] or []
+        info = res["wiki"][0]
     user = current_user()
     return render_template(
         "track.html",
@@ -222,6 +246,7 @@ def track(mbid):
         lfm=lfm,
         lfm_failed=lfm_failed,
         similar_tracks=similar_tracks,
+        info=info,
         tab=tab,
         tabs=TRACK_TABS,
         liked=bool(user) and _social().is_liked(user["id"], "track", mbid),
@@ -229,6 +254,33 @@ def track(mbid):
         rating=_social().rating_summary("track", mbid),
         next_url=request.full_path,
     )
+
+
+@bp.route("/album/<rg_id>")
+def album(rg_id):
+    """Страница альбома: обложка, данные, жанры, описание и треклист."""
+    bad = _require_mbid(rg_id)
+    if bad:
+        return bad
+    data = mb.get_album(rg_id)
+    main_artist = data["artists"][0]["name"] if data["artists"] else ""
+    # Статью берём именно об альбоме: заголовок из Wikidata (точный) или
+    # поиск "<альбом> <исполнитель> альбом" с проверкой совпадения названия
+    article = data.get("article")
+    wiki_query = article or f'{data["title"]} {main_artist}'
+    res = parallel(
+        {
+            "dz": ("Deezer: альбом", deezer.album_info, (main_artist, data["title"])),
+            "wiki": ("Википедия: альбом", wiki.summary, (wiki_query, "альбом", bool(article))),
+        }
+    )
+    dz = res["dz"][0]
+    data["cover"] = (dz or {}).get("cover") or data.get("cover_url")
+    data["label"] = (dz or {}).get("label")
+    data["dz_genres"] = (dz or {}).get("genres") or []
+    data["dz_duration"] = (dz or {}).get("duration")
+    data["info"] = res["wiki"][0]
+    return render_template("album.html", album=data)
 
 
 @bp.route("/track/lookup")
@@ -259,7 +311,7 @@ def _artist_page(mbid):
     а здесь на 24 часа кэшируется уже собранная страница целиком, чтобы
     повторный заход вообще не трогал сеть.
     """
-    key = f"page:artist:{mbid}:v6"
+    key = f"page:artist:{mbid}:v7"
     page = _cache().get(key)
     if page is not None:
         return page, True
@@ -296,6 +348,9 @@ def _artist_page(mbid):
     if page["disco"]:
         background("Индекс релизов", facts.index_releases, core, page["disco"])
     background("Сохранение артиста", _persist_artist_page, core, page["disco"])
+    # Обложки Deezer не знают MBID: сопоставляем их с дискографией по названию,
+    # чтобы клик по обложке вёл на внутреннюю страницу альбома, а не на Deezer
+    page["covers"] = _attach_album_ids(page["covers"], page["disco"])
     # Полностью успешную страницу держим сутки. Если что-то необязательное
     # упало, кэшируем ненадолго: повторный заход не будет каждый раз
     # ждать внешние сервисы, но плашка "недоступен" не провисит сутки
@@ -304,6 +359,22 @@ def _artist_page(mbid):
         ttl = current_app.config["ARTIST_PARTIAL_TTL"]
     _cache().set(key, page, ttl)
     return page, False
+
+
+def _attach_album_ids(covers, disco):
+    """Сопоставляет обложки Deezer с альбомами MusicBrainz по названию.
+
+    Возвращает обложки с добавленным rg_id (или None), чтобы шаблон вёл
+    клик на внутреннюю страницу /album/<rg_id>, а не на внешний Deezer.
+    """
+    if not covers or not disco:
+        return covers or []
+    by_title = {}
+    for a in (disco.get("albums") or []) + (disco.get("other_releases") or []):
+        by_title[(a.get("title") or "").strip().lower()] = a.get("id")
+    for c in covers:
+        c["rg_id"] = by_title.get((c.get("title") or "").strip().lower())
+    return covers
 
 
 def _persist_artist_page(core, disco):
@@ -366,23 +437,22 @@ def artist_lookup():
 
 @bp.route("/random")
 def random_artist():
-    """Кнопка "Мне повезёт": случайный артист ТОЛЬКО из локального кэша, без запросов в сеть.
+    """«Мне повезёт»: небольшое окно со случайными артистами и треками.
 
-    Смотрим два вида ключей: готовые страницы ("page:artist:<mbid>:...") и
-    сырые карточки MusicBrainz ("mb:/artist/<mbid>?..."). Из ключа
-    регуляркой достаём MBID и переходим на страницу артиста.
+    Берём случайный жанр Deezer и случайных исполнителей/треки из него —
+    то, чего пользователь ещё не открывал. Ссылки ведут на внутренние
+    страницы (через lookup по имени), а не на внешние сервисы.
     """
-    key = _cache().random_key("page:artist:", "mb:/artist/")
-    found = MBID_ANY.search(key or "")
-    if found:
-        return redirect(url_for(".artist", mbid=found.group(0)))
-    return _error(
-        200,
-        "Мне повезёт",
-        "Пока не из чего выбирать: в кэше нет ни одного исполнителя.",
-        "Откройте пару страниц артистов, и кнопка заработает.",
-        kind="info",
-    )
+    picks, failed = safe("Deezer: случайная подборка", deezer.random_picks, 8)
+    if not picks or not (picks.get("artists") or picks.get("tracks")):
+        return _error(
+            200,
+            "Мне повезёт",
+            "Не удалось собрать подборку. Попробуйте ещё раз.",
+            "Возможно, временно недоступен каталог. Обновите страницу.",
+            kind="info",
+        )
+    return render_template("random.html", picks=picks)
 
 
 # ---------- ошибки в виде системных окон ----------

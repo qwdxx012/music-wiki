@@ -127,6 +127,44 @@ p { line-height: 1.5; }
 
 .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 
+/* ----- вкладки (menu[role=tablist] с <li><a>) -----
+   xp.css рисует вкладки для <button>, а у нас ссылки внутри <li>. Повторяем
+   XP-вид вкладки для ссылок и раздвигаем их, чтобы надписи не слипались. */
+menu[role="tablist"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 0 0 -2px;
+  padding: 0 0 0 3px;
+  list-style: none;
+}
+menu[role="tablist"] > li { display: block; }
+menu[role="tablist"] > li > a {
+  display: block;
+  padding: 4px 14px 5px;
+  color: #222;
+  text-decoration: none;
+  font-size: 12px;
+  background: linear-gradient(180deg, #fff, #fafaf9 26%, #f0f0ea 95%, #ecebe5);
+  border: 1px solid #91a7b4;
+  border-bottom: 0;
+  border-radius: 3px 3px 0 0;
+  white-space: nowrap;
+}
+menu[role="tablist"] > li > a:hover {
+  border-top: 1px solid #e68b2c;
+  box-shadow: inset 0 2px #ffc73c;
+}
+menu[role="tablist"] > li[aria-selected="true"] > a {
+  background: #fcfcfe;
+  border-color: #919b9c;
+  border-top: 1px solid #e68b2c;
+  box-shadow: inset 0 2px #ffc73c;
+  margin-bottom: -1px;
+  padding-bottom: 6px;
+  font-weight: bold;
+}
+
 /* ----- окно "Свойства" (трек, артист) ----- */
 .props-general, .artist-head { display: flex; gap: 16px; align-items: flex-start; }
 .props-main { flex: 1; min-width: 0; }
@@ -418,6 +456,41 @@ details.more { margin-top: 10px; }
 .activity-item .silk { flex: 0 0 auto; }
 .activity-date { margin-left: auto; font-size: 11px; }
 .profile-bio { max-width: 74ch; line-height: 1.6; }
+
+/* ----- «Где купить»: карта и список магазинов ----- */
+.shops-layout { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; align-items: start; }
+.shop-map {
+  border: 1px solid var(--xp-border);
+  background: #a9d0ec;
+  box-shadow: inset 1px 1px 2px rgba(0,0,0,.2);
+  aspect-ratio: 2 / 1;
+  width: 100%;
+  overflow: hidden;
+}
+.shop-map-svg { display: block; width: 100%; height: 100%; }
+.map-country { fill: #b9c9a8; stroke: #7f9b6e; stroke-width: 0.6; stroke-linejoin: round; }
+.map-country-selected { fill: #a7cf7f; stroke: #4f7a3a; stroke-width: 1; }
+.map-pin { fill: #c0392b; stroke: #7b241c; stroke-width: 1; }
+.map-label { fill: #222; font: bold 16px Tahoma, sans-serif; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.map-marker { cursor: pointer; }
+.map-marker:hover .map-pin { fill: #e74c3c; }
+.map-marker-active .map-pin { fill: #1a7a1a; stroke: #0d4d0d; r: 12; }
+.shop-item { cursor: pointer; padding: 2px 4px; border-radius: 2px; }
+.shop-item:hover { background: #eef3e4; }
+.shop-item-active { background: #d9ecc4; outline: 1px solid #4f7a3a; }
+.shop-list { margin: 0; padding-left: 18px; max-height: 260px; overflow: auto; }
+.shop-list li { margin: 0 0 8px; line-height: 1.4; }
+.shop-zoom-hint { margin: 0 0 8px; font-weight: bold; }
+
+/* «Мне повезёт»: окно под «Что играет?» */
+.luck-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.luck-cols .bio-heading { display: flex; align-items: center; gap: 6px; margin-top: 0; }
+
+@media (max-width: 720px) {
+  .shops-layout { grid-template-columns: 1fr; }
+  .shop-map { max-width: 100%; }
+  .luck-cols { grid-template-columns: 1fr; }
+}
 
 /* ----- полная биография на странице артиста ----- */
 /* Текст занимает всю ширину окна в две колонки (как в вики/газете):
